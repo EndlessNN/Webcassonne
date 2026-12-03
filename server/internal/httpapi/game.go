@@ -76,7 +76,7 @@ func toGameView(snap room.Snapshot) *gameView {
 		DeckCount:           len(g.Deck),
 		DiscardedTiles:      make([]tileRef, 0, len(g.Discarded)),
 		LegalPlacements:     make([]placementView, 0, len(snap.LegalPlacements)),
-		LegalMeepleSegments: []int{}, // shortcut до US-13: міплів ще немає
+		LegalMeepleSegments: snap.LegalMeepleSegments,
 		Tiles:               make([]placedTileView, 0, len(g.Tiles)),
 		Meeples:             make([]meepleView, 0, len(g.Meeples)),
 	}

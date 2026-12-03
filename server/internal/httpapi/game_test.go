@@ -218,7 +218,7 @@ func TestSocket_US07_US12_GameErrors(t *testing.T) {
 	active.send(map[string]any{"type": "rotate_tile"})
 	active.readError("VALIDATION_ERROR", "Невідомий тип повідомлення")
 
-	// Shortcut до US-13: place_meeple у фазі PLACE_TILE — WRONG_PHASE.
+	// place_meeple у фазі PLACE_TILE — WRONG_PHASE.
 	active.send(map[string]any{"type": "place_meeple", "segment": 0})
 	active.readError("WRONG_PHASE", "Ця дія зараз недоступна")
 
@@ -232,14 +232,14 @@ func TestSocket_US07_US12_GameErrors(t *testing.T) {
 		if g.LegalPlacements == nil || len(g.LegalPlacements) != 0 || g.CurrentPlayerID != s0.Game.CurrentPlayerID {
 			t.Fatalf("клієнт %d: legalPlacements = %+v, current = %s", i, g.LegalPlacements, g.CurrentPlayerID)
 		}
-		// Shortcut до US-13 (api.md): legalMeepleSegments завжди [], а не null.
-		if g.LegalMeepleSegments == nil || len(g.LegalMeepleSegments) != 0 {
+		// US-13: у щойно покладеного тайла є вільні об'єкти, а в гравця — 7 міплів.
+		if len(g.LegalMeepleSegments) == 0 {
 			t.Fatalf("клієнт %d: legalMeepleSegments = %+v", i, g.LegalMeepleSegments)
 		}
 	}
 
-	// Фаза PLACE_MEEPLE: place_meeple — ILLEGAL_MEEPLE лише автору; хід завершує skip_meeple (US-14).
-	active.send(map[string]any{"type": "place_meeple", "segment": 0})
+	// Фаза PLACE_MEEPLE: сегмент не зі списку — ILLEGAL_MEEPLE лише автору.
+	active.send(map[string]any{"type": "place_meeple", "segment": 99})
 	active.readError("ILLEGAL_MEEPLE", "Міпла не можна поставити на цей сегмент")
 }
 
@@ -252,9 +252,10 @@ func sameState(t *testing.T, a, b roomView) {
 	}
 }
 
-// US-15 і US-21 через WebSocket: два гравці грають усю стопку (тайл на першу допустиму позицію, без міпла).
-// Після кожної дії обидва отримують однаковий знімок; лічильник стопки лише зменшується; у кінці — FINISHED
-// за shortcut з api.md «Кінець стопки».
+// US-13, US-15 і US-21 через WebSocket: два гравці грають усю стопку (тайл на першу допустиму позицію, міпл
+// на перший допустимий сегмент, інакше без міпла). Після кожної дії обидва отримують однаковий знімок; лічильник
+// стопки лише зменшується; без повернення міплів (US-19) кожен вичерпує запас, і place_meeple дає NO_MEEPLES_LEFT
+// лише автору. У кінці — FINISHED за shortcut з api.md «Кінець стопки».
 func TestSocket_US15_US21_FullGame(t *testing.T) {
 	clients, ids, _ := gameLobby(t, "Ірина")
 	byID := map[string]*wsClient{ids[0]: clients[0], ids[1]: clients[1]}
@@ -267,17 +268,18 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 
 	clients[0].send(map[string]string{"type": "start_game"})
 	cur := readBoth()
-	turns, prevDeck, discarded := 0, 71, 0
+	turns, prevDeck, discarded, noMeeples := 0, 71, 0, 0
+	supply := map[string]int{ids[0]: 7, ids[1]: 7}
 	for cur.Status == "PLAYING" {
 		g := cur.Game
-		// US-16: стопка зменшується щонайменше на 1 за витягування; US-14: міплів не меншає.
+		// US-16: стопка зменшується щонайменше на 1 за витягування; міплів меншає лише після place_meeple.
 		if g.DeckCount >= prevDeck || g.TurnNumber != turns+1 || g.Phase != "PLACE_TILE" || len(g.LegalPlacements) == 0 {
 			t.Fatalf("хід %d: deckCount %d → %d, turnNumber = %d, phase = %s, legalPlacements = %d",
 				turns+1, prevDeck, g.DeckCount, g.TurnNumber, g.Phase, len(g.LegalPlacements))
 		}
 		for _, p := range cur.Players {
-			if p.MeeplesInSupply != 7 {
-				t.Fatalf("хід %d: %s має %d міплів, want 7", turns+1, p.Nickname, p.MeeplesInSupply)
+			if p.MeeplesInSupply != supply[p.ID] {
+				t.Fatalf("хід %d: %s має %d міплів, want %d", turns+1, p.Nickname, p.MeeplesInSupply, supply[p.ID])
 			}
 		}
 		prevDeck = g.DeckCount
@@ -288,8 +290,22 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 		}
 		lp := g.LegalPlacements[0]
 		active.send(map[string]any{"type": "place_tile", "x": lp.X, "y": lp.Y, "rotation": lp.Rotations[0]})
-		readBoth()
-		active.send(map[string]string{"type": "skip_meeple"})
+		legal := readBoth().Game.LegalMeepleSegments
+		switch {
+		case supply[g.CurrentPlayerID] == 0:
+			if len(legal) != 0 {
+				t.Fatalf("хід %d: 0 міплів, а legalMeepleSegments = %v", turns+1, legal)
+			}
+			active.send(map[string]any{"type": "place_meeple", "segment": 0})
+			active.readError("NO_MEEPLES_LEFT", "Немає вільних міплів")
+			noMeeples++
+			active.send(map[string]string{"type": "skip_meeple"})
+		case len(legal) > 0:
+			active.send(map[string]any{"type": "place_meeple", "segment": legal[0]})
+			supply[g.CurrentPlayerID]--
+		default:
+			active.send(map[string]string{"type": "skip_meeple"})
+		}
 		cur = readBoth()
 		turns++
 	}
@@ -302,6 +318,9 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 	}
 	if turns < 10 {
 		t.Fatalf("зіграно %d ходів, AC US-15 потребує щонайменше 10", turns)
+	}
+	if noMeeples == 0 || len(g.Meeples) != 14 {
+		t.Fatalf("NO_MEEPLES_LEFT отримано %d разів, міплів на полі %d, want > 0 і 14", noMeeples, len(g.Meeples))
 	}
 	if g.CurrentTile != nil || g.LegalPlacements == nil || len(g.LegalPlacements) != 0 || len(g.FinalScores) != 2 {
 		t.Fatalf("currentTile = %+v, legalPlacements = %+v, finalScores = %+v", g.CurrentTile, g.LegalPlacements, g.FinalScores)

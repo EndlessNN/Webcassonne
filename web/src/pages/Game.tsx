@@ -3,6 +3,7 @@ import { getTiles } from '../api/client'
 import type { ClientMessage, GameView, PlayerView, Rotation, RoomView, TileType } from '../api/types'
 import { PLAYER_COLORS } from '../game/colors'
 import { highlightedCells } from '../game/highlight'
+import { meepleTargets } from '../game/meeple'
 import { nextRotation } from '../game/rotation'
 import Board from './Board'
 import TileShape from './TileShape'
@@ -21,6 +22,8 @@ export default function Game({ room, game, send, error }: Props) {
   // Обертання — локальна дія (US-10); для нового ходу тайл знову в початковій орієнтації.
   const [turnRotation, setTurnRotation] = useState<{ turn: number; rotation: Rotation }>({ turn: 0, rotation: 0 })
   const rotation: Rotation = turnRotation.turn === game.turnNumber ? turnRotation.rotation : 0
+  // US-13: клітинка свого place_tile у цьому ході — room_state не каже, який тайл щойно покладено.
+  const [placed, setPlaced] = useState<{ turn: number; x: number; y: number } | null>(null)
 
   useEffect(() => {
     getTiles()
@@ -54,6 +57,9 @@ export default function Game({ room, game, send, error }: Props) {
   const current = byId.get(game.currentPlayerId)
   const currentType = game.currentTile ? catalog.get(game.currentTile.tileTypeId) : undefined
   const highlighted = playing ? highlightedCells(game, room.youPlayerId, rotation) : []
+  const targets = playing
+    ? meepleTargets(game, room.youPlayerId, placed?.turn === game.turnNumber ? { x: placed.x, y: placed.y } : null)
+    : null
   const colorOf = (p: PlayerView | undefined) => (p?.color ? PLAYER_COLORS[p.color] : '#888')
 
   function rotate() {
@@ -70,7 +76,17 @@ export default function Game({ room, game, send, error }: Props) {
           meepleColor={(id) => colorOf(byId.get(id))}
           highlighted={highlighted}
           ghost={canRotate && currentType ? { type: currentType, rotation } : null}
-          onCellClick={canRotate ? ({ x, y }) => send({ type: 'place_tile', x, y, rotation }) : null}
+          onCellClick={
+            canRotate
+              ? ({ x, y }) => {
+                  setPlaced({ turn: game.turnNumber, x, y })
+                  send({ type: 'place_tile', x, y, rotation })
+                }
+              : null
+          }
+          meepleTargets={targets}
+          meepleColorOfYou={colorOf(byId.get(room.youPlayerId))}
+          onSegmentClick={(segment) => send({ type: 'place_meeple', segment })}
         />
         <p className="hint">Перетягуйте поле мишею, щоб побачити інші частини карти.</p>
       </div>
@@ -110,7 +126,7 @@ export default function Game({ room, game, send, error }: Props) {
 
         {myTurn && game.phase === 'PLACE_MEEPLE' && (
           <section>
-            <p>Тайл покладено.</p>
+            <p>{targets ? 'Тайл покладено. Оберіть місце для міпла на тайлі.' : 'Тайл покладено. Міпла поставити нікуди.'}</p>
             <button onClick={() => send({ type: 'skip_meeple' })}>Без міпла</button>
           </section>
         )}

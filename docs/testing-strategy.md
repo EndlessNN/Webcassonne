@@ -42,13 +42,13 @@
 | US-10 | web | `rotation.test.ts` | Кнопка, клавіша R |
 | US-11 | game, web | `TestUS11_LegalPlacements`, `highlight.test.ts` | Вигляд підсвітки |
 | US-12 | game, room, httpapi | `TestUS12_PlaceTile` (game — тест першим; room), `TestUS12_PlaceTileTwoNeighbors`, `TestUS12_PlaceTileRejected`, `TestSocket_US07_US12_GameErrors`, `TestSocket_MessageFormat` | Клік, підказка |
-| US-13 (shortcut) | room, httpapi | `TestUS13_PlaceMeepleRejectedUntilImplemented`, `TestSocket_US07_US12_GameErrors` | — |
+| US-13 | game, room, httpapi, web | `TestUS13_FeatureOf`, `TestUS13_LegalMeepleSegments`, `TestUS13_PlaceMeeple`, `TestUS13_PlaceMeepleRejected` (game — тест першим; room), `TestSocket_US07_US12_GameErrors`, `TestSocket_US15_US21_FullGame` (`NO_MEEPLES_LEFT`), `meeple.test.ts` | Маркери на тайлі, міпл у кольорі гравця |
 | US-14 | room, httpapi | `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` | Кнопка «Без міпла» |
 | US-15 | room, httpapi | `TestSocket_US15_US21_FullGame` (однаковий знімок у обох гравців 71 хід), `TestUS15_SnapshotIsIndependentCopy` | ≤ 2 с у двох вікнах |
 | US-16 | game, room, httpapi | `TestUS09_DrawTile` (50 → 49), `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` (`deckCount`, `meeplesInSupply`) | Лічильники на екрані |
 | US-21 (shortcut), `FINISHED` | game, room, httpapi | `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | Екран «Партію завершено» (71 хід — не проходимо) |
 | `ABANDONED` | room, httpapi | `TestAbandoned_DisconnectDuringGame`, `TestUS04_LeaveGrace`, `TestSocket_Abandoned` | «Партію перервано» |
-| US-13 (міпли), US-18…US-23 | game | Наступний інкремент, **тести першими** (AGENTS.md §6) | — |
+| US-18…US-23 | game | Наступний інкремент, **тести першими** (AGENTS.md §6) | — |
 
 ## 4. Організація
 

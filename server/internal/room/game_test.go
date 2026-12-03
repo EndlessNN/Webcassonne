@@ -554,19 +554,100 @@ func TestAbandoned_DisconnectDuringGame(t *testing.T) {
 	}
 }
 
-// Shortcut до US-13 (api.md §1): legalMeepleSegments завжди порожні, тож place_meeple у фазі PLACE_MEEPLE —
-// ILLEGAL_MEEPLE; порядок перевірок той самий: автор → фаза → правило. Стан після відмови не змінюється.
-func TestUS13_PlaceMeepleRejectedUntilImplemented(t *testing.T) {
+// placeMeepleTurn — Ірина (активна) поклала E 180° над D: місто E (сегмент 0) з'єдналося з містом D, поле (1).
+func placeMeepleTurn(t *testing.T) (s *Service, r *model.Room, active, passive *model.Player) {
+	t.Helper()
+	s = newTestService()
+	r, active, passive = startedGame(t, s)
+	setTurn(s, r, "E", []string{"U", "B"})
+	if err := s.PlaceTile(r.Code, active.ID, model.Position{X: 0, Y: -1}, 180); err != nil {
+		t.Fatal(err)
+	}
+	return s, r, active, passive
+}
+
+// setMeeples — підміняє міпли на полі.
+func setMeeples(s *Service, r *model.Room, meeples []model.Meeple) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r.Game.Meeples = meeples
+}
+
+// US-13 через сервер (spec meeple-placement): legalMeepleSegments у знімку, міпл на полі, хід переходить далі.
+func TestUS13_PlaceMeeple(t *testing.T) {
+	s, r, active, passive := placeMeepleTurn(t)
+	if got := state(s, r).LegalMeepleSegments; !slices.Equal(got, []int{0, 1}) {
+		t.Fatalf("legalMeepleSegments = %v, want [0 1]", got)
+	}
+
+	if err := s.PlaceMeeple(r.Code, active.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	snap := state(s, r)
+	g := snap.Game
+	want := model.Meeple{OwnerID: active.ID, Pos: model.Position{X: 0, Y: -1}, Segment: 0, Feature: model.FeatureCity}
+	if !slices.Equal(g.Meeples, []model.Meeple{want}) || snap.MeeplesInSupply[active.ID] != 6 || snap.MeeplesInSupply[passive.ID] != 7 {
+		t.Fatalf("meeples = %+v, meeplesInSupply = %v", g.Meeples, snap.MeeplesInSupply)
+	}
+	if snap.SeatPlayer[g.CurrentSeat] != passive.ID || g.Phase != model.PhasePlaceTile || g.TurnNumber != 2 {
+		t.Fatalf("current = %s, phase = %s, turn = %d", snap.SeatPlayer[g.CurrentSeat], g.Phase, g.TurnNumber)
+	}
+	// Фаза PLACE_TILE: сегментів для міпла немає, і це [], а не nil.
+	if snap.LegalMeepleSegments == nil || len(snap.LegalMeepleSegments) != 0 {
+		t.Fatalf("legalMeepleSegments = %#v, want []", snap.LegalMeepleSegments)
+	}
+}
+
+// US-13 «Об'єкт уже зайнятий» і «Немає вільних міплів»: що пропонується в legalMeepleSegments.
+func TestUS13_LegalMeepleSegments(t *testing.T) {
+	t.Run("місто з'єдналося з містом, де стоїть міпл Олега", func(t *testing.T) {
+		s, r, _, passive := placeMeepleTurn(t)
+		setMeeples(s, r, []model.Meeple{{OwnerID: passive.ID, Pos: model.Position{}, Segment: 0, Feature: model.FeatureCity}})
+		if got := state(s, r).LegalMeepleSegments; !slices.Equal(got, []int{1}) {
+			t.Fatalf("legalMeepleSegments = %v, want [1]", got)
+		}
+	})
+	t.Run("0 вільних міплів", func(t *testing.T) {
+		s, r, active, _ := placeMeepleTurn(t)
+		setMeeples(s, r, sevenMeeples(active.ID))
+		if got := state(s, r).LegalMeepleSegments; got == nil || len(got) != 0 {
+			t.Fatalf("legalMeepleSegments = %#v, want []", got)
+		}
+		// Фаза не пропускається автоматично: хід завершує skip_meeple.
+		if g := state(s, r).Game; g.Phase != model.PhasePlaceMeeple {
+			t.Fatalf("phase = %s, want PLACE_MEEPLE", g.Phase)
+		}
+		if err := s.SkipMeeple(r.Code, active.ID); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+// sevenMeeples — усі міпли гравця на полі, поза об'єктами поточної партії.
+func sevenMeeples(playerID string) []model.Meeple {
+	out := make([]model.Meeple, model.MeeplesPerPlayer)
+	for i := range out {
+		out[i] = model.Meeple{OwnerID: playerID, Pos: model.Position{X: 100, Y: i}, Feature: model.FeatureRoad}
+	}
+	return out
+}
+
+// US-13: тексти й порядок помилок place_meeple (api.md §1): автор → фаза → вільні міпли → сегмент.
+// Стан після відмови не змінюється.
+func TestUS13_PlaceMeepleRejected(t *testing.T) {
 	tests := []struct {
 		name          string
 		placeTile     bool // спершу покласти тайл (фаза PLACE_MEEPLE)
 		byActive      bool
+		noMeeples     bool
+		segments      []int
 		code, message string
 	}{
-		{"ILLEGAL_MEEPLE: фаза PLACE_MEEPLE", true, true, "ILLEGAL_MEEPLE", "Міпла не можна поставити на цей сегмент"},
-		{"WRONG_PHASE: фаза PLACE_TILE", false, true, "WRONG_PHASE", "Ця дія зараз недоступна"},
-		{"NOT_YOUR_TURN: фаза PLACE_MEEPLE", true, false, "NOT_YOUR_TURN", "Зараз хід іншого гравця"},
-		{"NOT_YOUR_TURN раніше за фазу", false, false, "NOT_YOUR_TURN", "Зараз хід іншого гравця"},
+		{"ILLEGAL_MEEPLE: сегмента немає на щойно покладеному тайлі", true, true, false, []int{2, -1, 99}, "ILLEGAL_MEEPLE", "Міпла не можна поставити на цей сегмент"},
+		{"NO_MEEPLES_LEFT раніше за сегмент", true, true, true, []int{0, 1, 99}, "NO_MEEPLES_LEFT", "Немає вільних міплів"},
+		{"WRONG_PHASE: фаза PLACE_TILE", false, true, false, []int{0, 1}, "WRONG_PHASE", "Ця дія зараз недоступна"},
+		{"NOT_YOUR_TURN: фаза PLACE_MEEPLE", true, false, false, []int{0, 1}, "NOT_YOUR_TURN", "Зараз хід іншого гравця"},
+		{"NOT_YOUR_TURN раніше за фазу", false, false, false, []int{0, 1}, "NOT_YOUR_TURN", "Зараз хід іншого гравця"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -578,24 +659,24 @@ func TestUS13_PlaceMeepleRejectedUntilImplemented(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			if tt.noMeeples {
+				setMeeples(s, r, sevenMeeples(active.ID))
+			}
 			author := passive
 			if tt.byActive {
 				author = active
 			}
 			before := state(s, r)
-			for _, segment := range []int{0, 1, -1, 99} {
+			for _, segment := range tt.segments {
 				wantError(t, s.PlaceMeeple(r.Code, author.ID, segment), tt.code, tt.message)
 			}
 			assertSameState(t, before, state(s, r))
-			if got := before.MeeplesInSupply; got[active.ID] != 7 || got[passive.ID] != 7 {
-				t.Fatalf("meeplesInSupply = %v, want 7 у кожного", got)
-			}
 		})
 	}
 }
 
 // US-14 «Пропуск»: хід переходить до наступного гравця, вільних міплів у гравця стільки ж, скільки було.
-// AC бере 5 міплів, але до US-13 міплів на поле не ставлять, тож у запасі завжди 7 (api.md, meeplesInSupply).
+// AC бере 5 міплів; тут міплів на полі немає, тож у запасі 7 (api.md, meeplesInSupply).
 func TestUS14_SkipMeeple(t *testing.T) {
 	s := newTestService()
 	r, active, passive := startedGame(t, s)
