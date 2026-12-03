@@ -1,8 +1,10 @@
 {
   "name": "webcassonne",
   "private": true,
-  "description": "Лише скрипти для запуску всіх тестів однією командою (ADR-0006). Залежностей немає.",
+  "description": "Лише скрипти: встановлення й збірка UI, запуск сервера, усі тести однією командою (ADR-0006). Залежностей немає.",
   "scripts": {
+    "setup": "npm --prefix web ci && npm --prefix web run build",
+    "start": "go -C server run ./cmd/server",
     "test": "npm run test:go && npm run test:web",
     "test:go": "go -C server test ./...",
     "test:web": "npm --prefix web test"
