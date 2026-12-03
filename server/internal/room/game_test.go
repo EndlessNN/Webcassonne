@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/EndlessNN/Webcassonne/server/internal/game"
 	"github.com/EndlessNN/Webcassonne/server/internal/model"
 )
 
@@ -456,8 +457,10 @@ func assertFinalState(t *testing.T, s *Service, r *model.Room, players []*model.
 	}
 }
 
-// US-21 «Останній тайл скинуто» через сервер (shortcut, api.md «Кінець стопки»): кімната FINISHED, finishedAt
-// заповнено, finalScores — рядок на кожного гравця з нулями і winner: true у всіх.
+// US-21 «Останній тайл скинуто» через сервер (api.md «Кінець стопки»): кімната FINISHED, finishedAt заповнено,
+// фінальний підрахунок виконано. Активний гравець ставить селянина на поле E 180°, яке межує із завершеним містом
+// D+E, — 3 очки за поле (US-22); finalScores — рядок на кожного гравця, розбивка = total = рахунок у табло,
+// міплів на полі немає, запаси — 7 (spec final-scoring).
 func TestUS21_EndOfDeck(t *testing.T) {
 	tests := []struct {
 		name          string
@@ -480,7 +483,7 @@ func TestUS21_EndOfDeck(t *testing.T) {
 			}
 			recv(t, subs[0])
 			recv(t, subs[1])
-			if err := s.SkipMeeple(r.Code, active.ID); err != nil {
+			if err := s.PlaceMeeple(r.Code, active.ID, 1); err != nil {
 				t.Fatal(err)
 			}
 
@@ -505,12 +508,19 @@ func TestUS21_EndOfDeck(t *testing.T) {
 			if len(snap.FinalScores) != 2 {
 				t.Fatalf("finalScores = %+v, want 2 рядки", snap.FinalScores)
 			}
+			want := []game.FinalScore{{PlayerID: active.ID, Field: 3, Total: 3, Winner: true}, {PlayerID: passive.ID}}
+			if !slices.Equal(snap.FinalScores, want) {
+				t.Fatalf("finalScores = %+v, want %+v", snap.FinalScores, want)
+			}
 			ids := map[string]bool{}
 			for _, f := range snap.FinalScores {
 				ids[f.PlayerID] = true
-				if f.Road != 0 || f.City != 0 || f.Monastery != 0 || f.Field != 0 || f.Total != 0 || !f.Winner {
-					t.Fatalf("finalScores = %+v, want нулі і winner у всіх", snap.FinalScores)
+				if f.Road+f.City+f.Monastery+f.Field != f.Total || f.Total != snap.Score[f.PlayerID] || snap.MeeplesInSupply[f.PlayerID] != 7 {
+					t.Fatalf("%s: розбивка %+v, рахунок %d, запас %d", f.PlayerID, f, snap.Score[f.PlayerID], snap.MeeplesInSupply[f.PlayerID])
 				}
+			}
+			if len(g.Meeples) != 0 {
+				t.Fatalf("міпли на полі після фінального підрахунку: %+v", g.Meeples)
 			}
 			if !ids[active.ID] || !ids[passive.ID] {
 				t.Fatalf("finalScores = %+v, want по рядку на кожного гравця", snap.FinalScores)

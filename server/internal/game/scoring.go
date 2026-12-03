@@ -78,7 +78,7 @@ func scoreCompleted(g *model.Game) {
 		if seg.Type == model.FeatureCity {
 			points = 2*points + 2*pennants(g.Tiles, f)
 		}
-		award(g, f, seg.Type, points)
+		award(g, f, seg.Type, points, false)
 	}
 	for dx := -1; dx <= 1; dx++ {
 		for dy := -1; dy <= 1; dy++ {
@@ -90,16 +90,17 @@ func scoreCompleted(g *model.Game) {
 			mt, _ := Tile(pt.TileTypeID)
 			for s, seg := range mt.Segments {
 				if seg.Type == model.FeatureMonastery && monasteryComplete(g.Tiles, p) {
-					award(g, map[segRef]bool{{p, s}: true}, model.FeatureMonastery, 9)
+					award(g, map[segRef]bool{{p, s}: true}, model.FeatureMonastery, 9, false)
 				}
 			}
 		}
 	}
 }
 
-// award дає очки гравцям з найбільшою кількістю міплів на завершеному об'єкті (кожному лідеру — повну суму)
-// і прибирає з поля всі міпли цього об'єкта. Без міплів — нічого не змінюється.
-func award(g *model.Game, feature map[segRef]bool, category model.FeatureType, points int) {
+// award дає очки гравцям з найбільшою кількістю міплів на об'єкті (кожному лідеру — повну суму)
+// і прибирає з поля всі міпли цього об'єкта. Без міплів — нічого не змінюється; при points = 0 міпли
+// прибираються без записів. final — нарахування фінального підрахунку (US-21, US-22).
+func award(g *model.Game, feature map[segRef]bool, category model.FeatureType, points int, final bool) {
 	count := map[string]int{}
 	var order []string // порядок першої появи — детермінований порядок записів
 	kept := g.Meeples[:0:0]
@@ -121,9 +122,69 @@ func award(g *model.Game, feature map[segRef]bool, category model.FeatureType, p
 		most = max(most, n)
 	}
 	for _, id := range order {
-		if count[id] == most {
-			g.Scores = append(g.Scores, model.ScoreEntry{PlayerID: id, Category: category, Points: points, TurnNumber: g.TurnNumber})
+		if count[id] == most && points > 0 {
+			g.Scores = append(g.Scores, model.ScoreEntry{PlayerID: id, Category: category, Points: points, TurnNumber: g.TurnNumber, Final: final})
 		}
 	}
 	g.Meeples = kept
+}
+
+// scoreFinal — фінальний підрахунок після кінця стопки (US-21, US-22): кожен об'єкт, на якому лишилися міпли,
+// рахується один раз за правилами незавершених об'єктів і полів; міпли знімаються в міру підрахунку, як в оригінальній
+// грі. Завершених доріг, міст і монастирів з міплами тут уже немає: їх прибрав scoreCompleted.
+func scoreFinal(g *model.Game) {
+	for len(g.Meeples) > 0 {
+		m := g.Meeples[0]
+		f := featureOf(g.Tiles, segRef{m.Pos, m.Segment})
+		var points int
+		switch m.Feature {
+		case model.FeatureRoad:
+			points = tileCount(f)
+		case model.FeatureCity:
+			points = tileCount(f) + pennants(g.Tiles, f)
+		case model.FeatureMonastery:
+			points = neighbourhood(g.Tiles, m.Pos)
+		case model.FeatureField:
+			points = 3 * completedCitiesNear(g.Tiles, f)
+		}
+		award(g, f, m.Feature, points, true)
+	}
+}
+
+// neighbourhood — кількість покладених тайлів у квадраті 3×3 з центром у p, разом з ним самим (1 + сусіди).
+func neighbourhood(tiles map[model.Position]model.PlacedTile, p model.Position) int {
+	n := 0
+	for dx := -1; dx <= 1; dx++ {
+		for dy := -1; dy <= 1; dy++ {
+			if _, ok := tiles[model.Position{X: p.X + dx, Y: p.Y + dy}]; ok {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// completedCitiesNear — кількість різних завершених міст, з якими межує поле (US-22): місто, що торкається поля
+// в кількох місцях, рахується один раз. Межі беруться з adjacentCities сегментів поля (індекси сегментів
+// тайла, тож від обертання не залежать).
+func completedCitiesNear(tiles map[model.Position]model.PlacedTile, field map[segRef]bool) int {
+	seen := map[segRef]bool{} // кожен сегмент уже знайденого міста
+	n := 0
+	for r := range field {
+		tt, _ := Tile(tiles[r.Pos].TileTypeID)
+		for _, a := range tt.Segments[r.Seg].AdjacentCities {
+			start := segRef{r.Pos, a}
+			if seen[start] {
+				continue
+			}
+			city := featureOf(tiles, start)
+			for c := range city {
+				seen[c] = true
+			}
+			if complete(tiles, city) {
+				n++
+			}
+		}
+	}
+	return n
 }

@@ -25,9 +25,9 @@ func Score(g *model.Game, playerID string) int {
 	return n
 }
 
-// FinalScores — фінальна таблиця з нарахувань під час гри: суми за категоріями, відсортовані за total спадно
+// FinalScores — фінальна таблиця (US-23) з усіх нарахувань партії: суми за категоріями, відсортовані за total спадно
 // (при рівності — у порядку playerIDs, тобто ходу); winner — усі з найбільшим total.
-// shortcut: очок за незавершені об'єкти й поля в кінці гри ще немає; з'являться з US-21, US-22.
+// Фінальні нарахування (US-21, US-22, final: true) входять у ті самі категорії (US-23).
 func FinalScores(g *model.Game, playerIDs []string) []FinalScore {
 	out := make([]FinalScore, len(playerIDs))
 	for i, id := range playerIDs {

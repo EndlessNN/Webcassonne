@@ -127,14 +127,17 @@ func TestUS13_PlaceMeeple(t *testing.T) {
 		assertUnchanged(t, before, g)
 	})
 
+	// Міпл ставиться й одразу йде у фінальний підрахунок (spec final-scoring): монастир A під D має одного
+	// сусіда — 1 + 1 = 2 очки, міпл знімається з поля.
 	t.Run("міпл на останньому тайлі стопки завершує партію", func(t *testing.T) {
 		g := meepleTurn(tileA)
 		g.Deck = nil
 		if err := PlaceMeeple(g, 0, 2, "iryna", 0); err != nil {
 			t.Fatal(err)
 		}
-		if !Finished(g) || len(g.Meeples) != 1 {
-			t.Fatalf("finished = %t, meeples = %+v", Finished(g), g.Meeples)
+		want := []model.ScoreEntry{{PlayerID: "iryna", Category: model.FeatureMonastery, Points: 2, TurnNumber: 5, Final: true}}
+		if !Finished(g) || len(g.Meeples) != 0 || !slices.Equal(g.Scores, want) {
+			t.Fatalf("finished = %t, meeples = %+v, scores = %+v", Finished(g), g.Meeples, g.Scores)
 		}
 	})
 
