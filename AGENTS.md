@@ -32,7 +32,7 @@
 
 ### Процес: зміни OpenSpec
 
-Роботу плануємо й здаємо як зміни OpenSpec у [`openspec/`](openspec/) (CLI `openspec`, `npm i -g @fission-ai/openspec`). Скіли або slash-команди:
+Роботу плануємо й здаємо як зміни OpenSpec у [`openspec/`](openspec/) (CLI `openspec`, `npm i -g @fission-ai/openspec`; рішення — [ADR-0007](docs/adr/0007-openspec-workflow.md), статус «запропоновано»). Скіли або slash-команди:
 
 1. `/opsx:propose` — створити зміну (proposal, specs, design, tasks); вимоги беруться з `docs/requirements.md`, а не вигадуються.
 2. `/opsx:apply` — реалізувати tasks; задачу відмічати лише після її перевірки.
