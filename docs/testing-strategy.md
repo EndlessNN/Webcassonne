@@ -48,7 +48,9 @@
 | US-16 | game, room, httpapi | `TestUS09_DrawTile` (50 → 49), `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` (`deckCount`, `meeplesInSupply`) | Лічильники на екрані |
 | US-21 (shortcut), `FINISHED` | game, room, httpapi | `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | Екран «Партію завершено» (71 хід — не проходимо) |
 | `ABANDONED` | room, httpapi | `TestAbandoned_DisconnectDuringGame`, `TestUS04_LeaveGrace`, `TestSocket_Abandoned` | «Партію перервано» |
-| US-18…US-23 | game | Наступний інкремент, **тести першими** (AGENTS.md §6) | — |
+| US-18, US-19 | game, room | `TestUS18_FeatureCompleteAndSize`, `TestUS18_MonasteryComplete`, `TestUS18_US19_ScoreCompleted` (усі 11 сценаріїв US-18 і 3 US-19; тест першим), `TestUS18_US20_ScoreThroughService` | Очки й повернення міпла в двох вікнах |
+| US-20 | game, room, httpapi | `TestUS20_Score`, `TestUS20_ScoreAtStart`, `TestUS20_ScoreInRoomView`, `TestSocket_US15_US21_FullGame` (рахунок не спадає, однаковий у обох) | Табло «Очки» |
+| US-21…US-23 | game | Наступний інкремент, **тести першими** (AGENTS.md §6); `FinalScores` поки з очок під час гри (`TestFinalScores`) | — |
 
 ## 4. Організація
 

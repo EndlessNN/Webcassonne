@@ -12,6 +12,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
+	"github.com/EndlessNN/Webcassonne/server/internal/model"
 	"github.com/EndlessNN/Webcassonne/server/internal/room"
 	"github.com/EndlessNN/Webcassonne/server/internal/store"
 )
@@ -283,5 +284,18 @@ func TestSocket_LobbyUpdates(t *testing.T) {
 	irynaConn.Close(websocket.StatusNormalClosure, "")
 	if m := read(); len(m.Room.Players) != 1 {
 		t.Fatalf("after leave = %+v", m.Room.Players)
+	}
+}
+
+// US-20: players[].score у room_state — рахунок гравця зі знімка сервісу (сума нарахувань, room.Snapshot.Score).
+func TestUS20_ScoreInRoomView(t *testing.T) {
+	snap := room.Snapshot{
+		Room:            model.Room{Code: "K7QM2X", Players: []*model.Player{{ID: "oleg", Seat: 0}, {ID: "iryna", Seat: 1}}},
+		MeeplesInSupply: map[string]int{"oleg": 7, "iryna": 7},
+		Score:           map[string]int{"oleg": 15},
+	}
+	v := toRoomView(snap, "oleg")
+	if v.Players[0].Score != 15 || v.Players[1].Score != 0 {
+		t.Fatalf("score = %d, %d; want 15, 0", v.Players[0].Score, v.Players[1].Score)
 	}
 }
