@@ -171,3 +171,53 @@ func TestNoDemoRoom(t *testing.T) {
 		t.Fatalf("звичайна кімната поруч із демо: deckCount = %d, want 70", got)
 	}
 }
+
+// Регресія (знайдено E2E, ADR-0009): після відновлення демо-кімнати вкладка гравця попередньої партії
+// закривається — нова партія з тим самим кодом не переривається, а нове лобі не змінюється.
+func TestDemoRoom_OldPlayerDisconnectAfterRenew(t *testing.T) {
+	s := newTestService()
+	if _, err := s.CreateDemo(1); err != nil {
+		t.Fatal(err)
+	}
+	oldA, _ := s.Join(DemoCode, "Олег")
+	oldB, _ := s.Join(DemoCode, "Ірина")
+	subA := mustConnect(t, s, DemoCode, oldA.Token)
+	subB := mustConnect(t, s, DemoCode, oldB.Token)
+	if err := s.StartGame(DemoCode, oldA.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Стопка з 1 тайла: перший хід завершує партію.
+	r, _ := s.store.Get(DemoCode)
+	snap := state(s, r)
+	active := oldA
+	if snap.SeatPlayer[snap.Game.CurrentSeat] == oldB.ID {
+		active = oldB
+	}
+	lp := snap.LegalPlacements[0]
+	if err := s.PlaceTile(DemoCode, active.ID, lp.Pos, lp.Rotations[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SkipMeeple(DemoCode, active.ID); err != nil {
+		t.Fatal(err)
+	}
+	if r.Status != model.RoomFinished {
+		t.Fatalf("status = %s, want FINISHED", r.Status)
+	}
+
+	// Нова партія в відновленій кімнаті.
+	a, _ := s.Join(DemoCode, "Андрій")
+	b, _ := s.Join(DemoCode, "Марта")
+	s.Disconnect(subA) // стара вкладка закривається в лобі нової кімнати
+	r2, _ := s.store.Get(DemoCode)
+	if len(r2.Players) != 2 || r2.HostPlayerID != a.ID {
+		t.Fatalf("лобі після відключення старого гравця: players = %d, host = %s", len(r2.Players), r2.HostPlayerID)
+	}
+	if err := s.StartGame(DemoCode, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	s.Disconnect(subB) // і ще одна — під час нової партії
+	if r2.Status != model.RoomPlaying {
+		t.Fatalf("status = %s, want PLAYING: відключення гравця іншої партії перервало нову", r2.Status)
+	}
+	_ = b
+}

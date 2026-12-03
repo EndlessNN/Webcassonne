@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	mrand "math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -247,8 +248,8 @@ func (s *Service) Disconnect(sub *Sub) {
 // Під час партії переводить кімнату в ABANDONED; у кінцевих статусах нічого не змінює. Викликати під s.mu.
 func (s *Service) leave(code, playerID string) {
 	r, ok := s.store.Get(code)
-	if !ok {
-		return
+	if !ok || !slices.ContainsFunc(r.Players, func(p *model.Player) bool { return p.ID == playerID }) {
+		return // гравець іншої кімнати з тим самим кодом (відновлена демо-кімната, ADR-0008)
 	}
 	switch r.Status {
 	case model.RoomPlaying:
