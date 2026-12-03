@@ -57,7 +57,11 @@ func (s *Service) StartGame(code, playerID string) error {
 	case len(r.Players) < model.MinPlayers:
 		return ErrNotEnoughPlayers
 	}
-	g, err := game.New(s.rng)
+	deckSize := 0 // повна стопка; коротка — лише в демо-кімнаті (ADR-0008)
+	if s.isDemo(code) {
+		deckSize = s.demoDeckSize
+	}
+	g, err := game.New(s.rng, deckSize)
 	if err != nil {
 		return fmt.Errorf("start game %s: %w", code, err)
 	}

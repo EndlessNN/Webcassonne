@@ -31,8 +31,19 @@ func main() {
 	}
 
 	s := store.NewMemory()
+	rooms := room.NewService(s)
 	log.Printf("Webcassonne: http://localhost%s", addr)
-	log.Fatal(http.ListenAndServe(addr, httpapi.NewRouter(s, room.NewService(s), static)))
+	if enabled, deckSize, warning := demoConfig(os.Getenv); enabled {
+		if warning != "" {
+			log.Print(warning)
+		}
+		code, err := rooms.CreateDemo(deckSize)
+		if err != nil {
+			log.Fatalf("демо-кімната: %v", err)
+		}
+		log.Printf("Демо-кімната: http://localhost%s/r/%s (стопка: %d тайлів)", addr, code, deckSize)
+	}
+	log.Fatal(http.ListenAndServe(addr, httpapi.NewRouter(s, rooms, static)))
 }
 
 func env(key, fallback string) string {

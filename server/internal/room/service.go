@@ -5,6 +5,7 @@ package room
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	mrand "math/rand/v2"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/EndlessNN/Webcassonne/server/internal/game"
 	"github.com/EndlessNN/Webcassonne/server/internal/model"
 	"github.com/EndlessNN/Webcassonne/server/internal/store"
 )
@@ -33,6 +35,7 @@ var (
 	ErrInvalidToken   = &Error{Code: "INVALID_TOKEN", Message: "Недійсний токен гравця"}
 	errEmptyNickname  = &Error{Code: "VALIDATION_ERROR", Message: "Введіть нікнейм", Field: "nickname"}
 	errLongNickname   = &Error{Code: "VALIDATION_ERROR", Message: "Нікнейм — від 1 до 20 символів", Field: "nickname"}
+	errDemoExists     = errors.New("демо-кімната вже існує")
 	codeAlphabet      = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	defaultLeaveGrace = 2 * time.Second
 )
@@ -55,7 +58,12 @@ type Service struct {
 	// LeaveGrace — скільки чекати повторного підключення, перш ніж прибрати гравця з лобі.
 	// Покриває подвійне монтування React StrictMode; AC US-04 дозволяє до 5 с.
 	LeaveGrace time.Duration
+	// demoDeckSize — розмір стопки демо-кімнати (ADR-0008); 0 — демо-кімнати немає.
+	demoDeckSize int
 }
+
+// DemoCode — фіксований код демо-кімнати (ADR-0008); проходить формат коду з docs/data-model.md.
+const DemoCode = "PLAY22"
 
 func NewService(s *store.Memory) *Service {
 	var seed [32]byte
@@ -76,22 +84,63 @@ func (s *Service) Create(nickname string) (*model.Room, *model.Player, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	r := &model.Room{Status: model.RoomLobby, HostPlayerID: p.ID, CreatedAt: s.now(), Players: []*model.Player{p}}
 	for {
-		r.Code, err = randomCode()
+		code, err := randomCode()
 		if err != nil {
 			return nil, nil, err
 		}
-		if s.store.Add(r) {
+		if r := s.newRoom(code, p); s.store.Add(r) {
 			return r, p, nil
 		}
 	}
+}
+
+// CreateDemo створює демо-кімнату DemoCode без гравців з короткою стопкою deckSize (1…71, ADR-0008).
+// Далі діють звичайні правила: організатор — перший, хто приєднався.
+func (s *Service) CreateDemo(deckSize int) (string, error) {
+	if deckSize < 1 || deckSize > game.TotalTiles-1 {
+		return "", game.ErrDeckSize
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.store.Add(s.newRoom(DemoCode, nil)) {
+		return "", errDemoExists
+	}
+	s.demoDeckSize = deckSize
+	return DemoCode, nil
+}
+
+// newRoom — нова кімната в LOBBY; host — творець-організатор (US-01) або nil для порожньої демо-кімнати.
+func (s *Service) newRoom(code string, host *model.Player) *model.Room {
+	r := &model.Room{Code: code, Status: model.RoomLobby, CreatedAt: s.now(), Players: []*model.Player{}}
+	if host != nil {
+		r.HostPlayerID = host.ID
+		r.Players = append(r.Players, host)
+	}
+	return r
+}
+
+// isDemo — чи це демо-кімната (лише коли демо-режим увімкнено).
+func (s *Service) isDemo(code string) bool { return s.demoDeckSize > 0 && code == DemoCode }
+
+// renewDemo замінює завершену або перервану демо-кімнату новою порожньою з тим самим кодом (ADR-0008).
+// Гравці старої партії зберігають останній знімок, але їхні токени до нової кімнати не підходять. Викликати під s.mu.
+func (s *Service) renewDemo(code string) {
+	if !s.isDemo(code) {
+		return
+	}
+	if r, ok := s.store.Get(code); ok && r.Status != model.RoomFinished && r.Status != model.RoomAbandoned {
+		return
+	}
+	s.store.Delete(code)
+	s.store.Add(s.newRoom(code, nil))
 }
 
 // Preview повертає кімнату для сторінки запрошення (US-03). Результат лише для читання.
 func (s *Service) Preview(code string) (model.Room, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.renewDemo(code)
 	r, ok := s.store.Get(code)
 	if !ok {
 		return model.Room{}, ErrRoomNotFound
@@ -108,6 +157,7 @@ func (s *Service) Join(code, nickname string) (*model.Player, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.renewDemo(code)
 	r, ok := s.store.Get(code)
 	switch {
 	case !ok:
@@ -127,6 +177,9 @@ func (s *Service) Join(code, nickname string) (*model.Player, error) {
 		return nil, err
 	}
 	r.Players = append(r.Players, p)
+	if r.HostPlayerID == "" { // порожня демо-кімната: організатор — перший, хто приєднався (ADR-0008)
+		r.HostPlayerID = p.ID
+	}
 	s.broadcast(r)
 	return p, nil
 }
@@ -214,6 +267,10 @@ func (s *Service) leave(code, playerID string) {
 		}
 	}
 	if len(r.Players) == 0 {
+		if s.isDemo(code) { // демо-кімната чекає нового першого гравця (ADR-0008)
+			r.HostPlayerID = ""
+			return
+		}
 		s.store.Delete(code)
 		return
 	}

@@ -13,7 +13,7 @@ import (
 // US-05: нова партія. Очікування — з AC US-05, docs/tiles.md і docs/api.md, не з коду.
 func TestUS05_NewGame(t *testing.T) {
 	t.Run("успішний старт", func(t *testing.T) {
-		g, err := New(rand.New(rand.NewPCG(1, 2)))
+		g, err := New(rand.New(rand.NewPCG(1, 2)), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
