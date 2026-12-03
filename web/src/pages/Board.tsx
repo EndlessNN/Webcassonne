@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react'
-import type { MeepleView, PlacedTileView, Rotation, TileType } from '../api/types'
+import type { FeatureType, MeepleView, PlacedTileView, Rotation, TileType } from '../api/types'
 import type { Cell } from '../game/highlight'
+import type { MeepleTargets } from '../game/meeple'
 import { segmentAnchor } from '../game/tileShapes'
 import TileShape from './TileShape'
 
@@ -8,6 +9,7 @@ const TILE = 100 // розмір тайла в одиницях SVG
 const VIEW_W = 1000
 const VIEW_H = 640
 const DRAG_THRESHOLD = 4 // px: менший рух — це клік, а не перетягування
+const ROLE: Record<FeatureType, string> = { ROAD: 'розбійник', CITY: 'лицар', MONASTERY: 'монах', FIELD: 'селянин' }
 
 interface Props {
   tiles: PlacedTileView[]
@@ -17,6 +19,9 @@ interface Props {
   highlighted: Cell[]
   ghost: { type: TileType; rotation: Rotation } | null // поточний тайл під курсором на підсвіченій клітинці
   onCellClick: ((cell: Cell) => void) | null // null — зараз не можна класти тайл
+  meepleTargets: MeepleTargets | null // US-13: де показати маркери для міпла; null — не показувати
+  meepleColorOfYou: string
+  onSegmentClick: (segment: number) => void
 }
 
 interface Drag {
@@ -28,8 +33,20 @@ interface Drag {
 }
 
 // Поле на SVG (ADR-0002): тайли й міпли (US-06), панорамування мишею зміною viewBox (US-08),
-// підсвітка з legalPlacements (US-11), клік по клітинці (US-12). Стикування не перевіряє — це робить сервер.
-export default function Board({ tiles, meeples, catalog, meepleColor, highlighted, ghost, onCellClick }: Props) {
+// підсвітка з legalPlacements (US-11), клік по клітинці (US-12), маркери для міпла (US-13).
+// Стикування й зайнятість не перевіряє — це робить сервер.
+export default function Board({
+  tiles,
+  meeples,
+  catalog,
+  meepleColor,
+  highlighted,
+  ghost,
+  onCellClick,
+  meepleTargets,
+  meepleColorOfYou,
+  onSegmentClick,
+}: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [center, setCenter] = useState({ x: TILE / 2, y: TILE / 2 }) // центр стартового тайла
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -112,6 +129,38 @@ export default function Board({ tiles, meeples, catalog, meepleColor, highlighte
                 if (!seg) return null
                 const [x, y] = segmentAnchor(seg)
                 return <circle key={m.segment} cx={x} cy={y} r={9} fill={meepleColor(m.playerId)} stroke="#fff" strokeWidth={2} />
+              })}
+            {meepleTargets?.cell.x === t.x &&
+              meepleTargets.cell.y === t.y &&
+              meepleTargets.segments.map((s) => {
+                const seg = type.segments[s]
+                if (!seg) return null
+                const [x, y] = segmentAnchor(seg)
+                const choose = () => onSegmentClick(s)
+                return (
+                  <circle
+                    key={`target${s}`}
+                    cx={x}
+                    cy={y}
+                    r={9}
+                    fill={meepleColorOfYou}
+                    fillOpacity={0.35}
+                    stroke={meepleColorOfYou}
+                    strokeWidth={2}
+                    strokeDasharray="3 2"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Поставити міпла: ${ROLE[seg.type]}`}
+                    style={{ cursor: 'pointer' }}
+                    onPointerDown={(e) => {
+                      e.stopPropagation() // клік по маркеру не запускає перетягування поля
+                      choose()
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') choose()
+                    }}
+                  />
+                )
               })}
           </g>
         )

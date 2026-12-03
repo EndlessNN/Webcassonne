@@ -22,6 +22,7 @@ var (
 	ErrNoNeighbor       = &Error{Code: "ILLEGAL_PLACEMENT", Message: "Тайл має межувати з іншим тайлом"}
 	ErrEdgeMismatch     = &Error{Code: "ILLEGAL_PLACEMENT", Message: "Сторони тайлів мають збігатися"}
 	ErrIllegalMeeple    = &Error{Code: "ILLEGAL_MEEPLE", Message: "Міпла не можна поставити на цей сегмент"}
+	ErrNoMeeplesLeft    = &Error{Code: "NO_MEEPLES_LEFT", Message: "Немає вільних міплів"}
 )
 
 // colorsBySeat — кольори за порядком ходу (П-9).
@@ -29,11 +30,12 @@ var colorsBySeat = [model.MaxPlayers]model.Color{model.ColorRed, model.ColorBlue
 
 // Snapshot — знімок кімнати для читання поза s.mu разом з обчисленими полями room_state.
 type Snapshot struct {
-	model.Room                        // глибока копія
-	LegalPlacements []game.Placement  // лише у PLAYING, фаза PLACE_TILE; інакше nil
-	FinalScores     []game.FinalScore // лише у FINISHED; інакше nil
-	MeeplesInSupply map[string]int    // playerID → міпли в запасі (US-16)
-	SeatPlayer      map[int]string    // місце → playerID
+	model.Room                            // глибока копія
+	LegalPlacements     []game.Placement  // лише у PLAYING, фаза PLACE_TILE; інакше nil
+	LegalMeepleSegments []int             // US-13: для активного гравця у PLAYING; ніколи не nil
+	FinalScores         []game.FinalScore // лише у FINISHED; інакше nil
+	MeeplesInSupply     map[string]int    // playerID → міпли в запасі (US-16)
+	SeatPlayer          map[int]string    // місце → playerID
 }
 
 // TileCatalog — статичний каталог типів тайлів для GET /api/tiles.
@@ -81,28 +83,28 @@ func (s *Service) PlaceTile(code, playerID string, pos model.Position, rotation 
 // SkipMeeple завершує хід без міпла (US-14). Якщо стопка скінчилася — кімната FINISHED.
 func (s *Service) SkipMeeple(code, playerID string) error {
 	return s.act(code, playerID, func(r *model.Room, seat int) error {
-		if err := game.SkipMeeple(r.Game, seat, len(r.Players)); err != nil {
-			return err
-		}
-		if game.Finished(r.Game) {
-			r.Status = model.RoomFinished
-			r.FinishedAt = s.now()
-		}
-		return nil
+		return s.finishIfDone(r, game.SkipMeeple(r.Game, seat, len(r.Players)))
 	})
 }
 
-// PlaceMeeple — shortcut до US-13: legalMeepleSegments завжди порожній, тож у своїй фазі дія відхиляється з ILLEGAL_MEEPLE.
+// PlaceMeeple ставить міпла на сегмент щойно покладеного тайла і завершує хід (US-13).
+// Якщо стопка скінчилася — кімната FINISHED.
 func (s *Service) PlaceMeeple(code, playerID string, segment int) error {
 	return s.act(code, playerID, func(r *model.Room, seat int) error {
-		switch {
-		case seat != r.Game.CurrentSeat:
-			return game.ErrNotYourTurn
-		case r.Game.Phase != model.PhasePlaceMeeple:
-			return game.ErrWrongPhase
-		}
-		return ErrIllegalMeeple
+		return s.finishIfDone(r, game.PlaceMeeple(r.Game, seat, len(r.Players), playerID, segment))
 	})
+}
+
+// finishIfDone — після успішного завершення ходу переводить кімнату у FINISHED, якщо стопка скінчилася.
+func (s *Service) finishIfDone(r *model.Room, err error) error {
+	if err != nil {
+		return err
+	}
+	if game.Finished(r.Game) {
+		r.Status = model.RoomFinished
+		r.FinishedAt = s.now()
+	}
+	return nil
 }
 
 // act виконує ігрову дію під s.mu: перевіряє статус кімнати й гравця, а після успіху розсилає знімок.
@@ -146,6 +148,10 @@ func gameError(err error) error {
 		return ErrNoNeighbor
 	case errors.Is(err, game.ErrEdgeMismatch):
 		return ErrEdgeMismatch
+	case errors.Is(err, game.ErrNoMeeplesLeft):
+		return ErrNoMeeplesLeft
+	case errors.Is(err, game.ErrIllegalMeeple):
+		return ErrIllegalMeeple
 	}
 	return err
 }
@@ -159,7 +165,7 @@ func snapshot(r *model.Room) Snapshot {
 		pc := *p
 		c.Players[i] = &pc
 	}
-	snap := Snapshot{MeeplesInSupply: map[string]int{}, SeatPlayer: map[int]string{}}
+	snap := Snapshot{LegalMeepleSegments: []int{}, MeeplesInSupply: map[string]int{}, SeatPlayer: map[int]string{}}
 	for _, p := range r.Players {
 		snap.MeeplesInSupply[p.ID] = model.MeeplesPerPlayer
 	}
@@ -172,6 +178,9 @@ func snapshot(r *model.Room) Snapshot {
 		}
 		if r.Status == model.RoomPlaying && g.Phase == model.PhasePlaceTile && !game.Finished(g) {
 			snap.LegalPlacements = game.LegalPlacements(g.Tiles, g.CurrentTile)
+		}
+		if r.Status == model.RoomPlaying {
+			snap.LegalMeepleSegments = game.LegalMeepleSegments(g, snap.SeatPlayer[g.CurrentSeat])
 		}
 		if r.Status == model.RoomFinished {
 			ids := make([]string, len(r.Players)) // за порядком ходу
