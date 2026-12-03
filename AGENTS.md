@@ -10,7 +10,7 @@
 - **Для кого:** «Організатор віддаленого вечора» — збирає друзів з різних міст на партію під голосовий дзвінок, правила знає сам. Продукт не навчає правилам.
 - **Цикл:** створити кімнату → запросити за посиланням → почати партію → ходи (тайл → міпл) → автоматичний підрахунок → фінальна таблиця.
 - **Контекст:** навчальний проєкт, 3 людини, один семестр. Наприкінці — живе демо повної партії 2–5 гравців.
-- **Стан:** реалізовано лобі (US-01–US-04) і хід з міплами (US-05–US-16): старт партії, черга ходу, тайл зі стопки з автоматичним скиданням, обертання, підсвітка, розміщення тайла, міпл на вільний об'єкт, синхронізація, лічильники, перервана партія (`ABANDONED`). Підрахунку очок (US-18–US-23) ще немає: міпли не повертаються, кінець стопки дає `FINISHED` з нулями (shortcut, див. `docs/api.md`). Сховище — пам'ять процесу, перезапуск сервера видаляє кімнати.
+- **Стан:** фінальний MVP: реалізовано всі історії MVP US-01–US-16 і US-18–US-23 (US-17 відкладено): лобі, хід з міплами, очки під час гри з поверненням міплів, фінальний підрахунок незавершених об'єктів і полів, фінальна таблиця, перервана партія (`ABANDONED`). Демо-кімната `PLAY22` з короткою стопкою вмикається `DEMO_ROOM=1` ([ADR-0008](docs/adr/0008-demo-room.md)); сервер сам читає `.env`. Сховище — пам'ять процесу, перезапуск сервера видаляє кімнати.
 
 ---
 
@@ -59,13 +59,15 @@ Antigravity: `/opsx-propose`, `/opsx-apply`, `/opsx-archive`.
 docs/                    документація і контракти (див. §2)
 prompts/                 промпти етапів курсу
 server/                  Go-модуль github.com/EndlessNN/Webcassonne/server
-  cmd/server/            main: роутер + роздача web/dist; PORT (8090), WEB_DIR (../web/dist)
+  cmd/server/            main: .env (envfile.go), демо-кімната (demo.go), роутер, роздача web/dist;
+                         PORT (8090), WEB_DIR (../web/dist), DEMO_ROOM, DEMO_DECK_SIZE — див. .env.example
   internal/httpapi/      REST/WS-обробники, єдиний формат помилок (errors.go)
   internal/model/        структури з docs/data-model.md, без логіки
   internal/store/        сховище кімнат у пам'яті
-  internal/room/         кімнати й лобі: створення, вхід, підписки на знімки; партія: старт, дії ходу, ABANDONED (game.go)
+  internal/room/         кімнати й лобі: створення, вхід, підписки на знімки, демо-кімната; партія: старт, дії ходу,
+                         FINISHED, ABANDONED (game.go)
   internal/game/         чисті правила: каталог тайлів (catalog.go = docs/tiles.md), стикування, допустимі позиції,
-                         стопка, хід, об'єкти (feature.go), міпли; (майбутнє) підрахунок
+                         стопка (зокрема коротка), хід, об'єкти (feature.go), міпли, підрахунок (scoring.go, score.go)
 web/                     React + TS + Vite
   src/api/               types.ts (дзеркало docs/api.md), client.ts
   src/App.tsx            вибір екрана: головна, запрошення /r/{code}, лобі
@@ -81,14 +83,15 @@ web/                     React + TS + Vite
 ## 5. Команди
 
 ```bash
-# Запуск усього (з кореня): зібрати UI, підняти сервер на http://localhost:8090
-npm --prefix web install && npm --prefix web run build
-go -C server run ./cmd/server
+# Запуск усього (з кореня): .env з шаблону, залежності й збірка UI, сервер на http://localhost:8090
+cp .env.example .env                # Windows PowerShell: Copy-Item .env.example .env
+npm run setup                       # = npm --prefix web ci && npm --prefix web run build
+npm start                           # = go -C server run ./cmd/server
 
 # Dev-режим UI з гарячим перезавантаженням (другий термінал; /api проксіюється на :8090)
 npm --prefix web run dev            # http://localhost:5173
 
-# Тести (з кореня; перед першим запуском — npm --prefix web install)
+# Тести (з кореня; перед першим запуском — npm run setup)
 npm test                            # усі: Go + Vitest
 npm run test:go                     # = go -C server test ./...
 npm run test:web                    # = npm --prefix web test (Vitest)

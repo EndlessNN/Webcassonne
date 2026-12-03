@@ -46,7 +46,8 @@
 | US-14 | room, httpapi | `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` | Кнопка «Без міпла» |
 | US-15 | room, httpapi | `TestSocket_US15_US21_FullGame` (однаковий знімок у обох гравців 71 хід), `TestUS15_SnapshotIsIndependentCopy` | ≤ 2 с у двох вікнах |
 | US-16 | game, room, httpapi | `TestUS09_DrawTile` (50 → 49), `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` (`deckCount`, `meeplesInSupply`) | Лічильники на екрані |
-| US-21 (shortcut), `FINISHED` | game, room, httpapi | `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | Екран «Партію завершено» (71 хід — не проходимо) |
+| US-21, US-22, US-23, `FINISHED` | game, room, httpapi | `TestUS21_FinalIncompleteFeatures`, `TestUS22_FinalFields`, `TestUS23_FinalTable` (game — тест першим), `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | «Партію завершено» і фінальна таблиця в демо-кімнаті з короткою стопкою |
+| Демо-кімната, `.env` (ADR-0008) | room, cmd/server | `TestDemoRoom`, `TestDemoRoom_LifecycleEdges`, `TestNoDemoRoom`, `TestNew_DeckSize` (game), `TestDemoConfig`, `TestParseEnv`, `TestLoadEnvFile` | Прогін з чистого клону за README |
 | `ABANDONED` | room, httpapi | `TestAbandoned_DisconnectDuringGame`, `TestUS04_LeaveGrace`, `TestSocket_Abandoned` | «Партію перервано» |
 | US-18, US-19 | game, room | `TestUS18_FeatureCompleteAndSize`, `TestUS18_MonasteryComplete`, `TestUS18_US19_ScoreCompleted` (усі 11 сценаріїв US-18 і 3 US-19; тест першим), `TestUS18_US20_ScoreThroughService` | Очки й повернення міпла в двох вікнах |
 | US-20 | game, room, httpapi | `TestUS20_Score`, `TestUS20_ScoreAtStart`, `TestUS20_ScoreInRoomView`, `TestSocket_US15_US21_FullGame` (рахунок не спадає, однаковий у обох) | Табло «Очки» |
