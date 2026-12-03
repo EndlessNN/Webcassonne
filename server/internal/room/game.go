@@ -35,6 +35,7 @@ type Snapshot struct {
 	LegalMeepleSegments []int             // US-13: для активного гравця у PLAYING; ніколи не nil
 	FinalScores         []game.FinalScore // лише у FINISHED; інакше nil
 	MeeplesInSupply     map[string]int    // playerID → міпли в запасі (US-16)
+	Score               map[string]int    // playerID → рахунок (US-20); 0 у лобі й на старті
 	SeatPlayer          map[int]string    // місце → playerID
 }
 
@@ -165,7 +166,7 @@ func snapshot(r *model.Room) Snapshot {
 		pc := *p
 		c.Players[i] = &pc
 	}
-	snap := Snapshot{LegalMeepleSegments: []int{}, MeeplesInSupply: map[string]int{}, SeatPlayer: map[int]string{}}
+	snap := Snapshot{LegalMeepleSegments: []int{}, MeeplesInSupply: map[string]int{}, Score: map[string]int{}, SeatPlayer: map[int]string{}}
 	for _, p := range r.Players {
 		snap.MeeplesInSupply[p.ID] = model.MeeplesPerPlayer
 	}
@@ -174,6 +175,7 @@ func snapshot(r *model.Room) Snapshot {
 		c.Game = g
 		for _, p := range r.Players {
 			snap.MeeplesInSupply[p.ID] = game.MeeplesInSupply(g, p.ID)
+			snap.Score[p.ID] = game.Score(g, p.ID)
 			snap.SeatPlayer[p.Seat] = p.ID
 		}
 		if r.Status == model.RoomPlaying && g.Phase == model.PhasePlaceTile && !game.Finished(g) {
@@ -187,7 +189,7 @@ func snapshot(r *model.Room) Snapshot {
 			for seat := range ids {
 				ids[seat] = snap.SeatPlayer[seat]
 			}
-			snap.FinalScores = game.ZeroFinalScores(ids)
+			snap.FinalScores = game.FinalScores(g, ids)
 		}
 	}
 	snap.Room = c

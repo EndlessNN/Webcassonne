@@ -574,18 +574,19 @@ func setMeeples(s *Service, r *model.Room, meeples []model.Meeple) {
 }
 
 // US-13 через сервер (spec meeple-placement): legalMeepleSegments у знімку, міпл на полі, хід переходить далі.
+// Міпл ставиться на поле (сегмент 1): місто E+D завершується цим тайлом, і міпл на ньому одразу повернувся б (US-18).
 func TestUS13_PlaceMeeple(t *testing.T) {
 	s, r, active, passive := placeMeepleTurn(t)
 	if got := state(s, r).LegalMeepleSegments; !slices.Equal(got, []int{0, 1}) {
 		t.Fatalf("legalMeepleSegments = %v, want [0 1]", got)
 	}
 
-	if err := s.PlaceMeeple(r.Code, active.ID, 0); err != nil {
+	if err := s.PlaceMeeple(r.Code, active.ID, 1); err != nil {
 		t.Fatal(err)
 	}
 	snap := state(s, r)
 	g := snap.Game
-	want := model.Meeple{OwnerID: active.ID, Pos: model.Position{X: 0, Y: -1}, Segment: 0, Feature: model.FeatureCity}
+	want := model.Meeple{OwnerID: active.ID, Pos: model.Position{X: 0, Y: -1}, Segment: 1, Feature: model.FeatureField}
 	if !slices.Equal(g.Meeples, []model.Meeple{want}) || snap.MeeplesInSupply[active.ID] != 6 || snap.MeeplesInSupply[passive.ID] != 7 {
 		t.Fatalf("meeples = %+v, meeplesInSupply = %v", g.Meeples, snap.MeeplesInSupply)
 	}
@@ -595,6 +596,34 @@ func TestUS13_PlaceMeeple(t *testing.T) {
 	// Фаза PLACE_TILE: сегментів для міпла немає, і це [], а не nil.
 	if snap.LegalMeepleSegments == nil || len(snap.LegalMeepleSegments) != 0 {
 		t.Fatalf("legalMeepleSegments = %#v, want []", snap.LegalMeepleSegments)
+	}
+}
+
+// US-18, US-19, US-20 через сервер: Ірина ставить міпла на місто E, яке цим тайлом завершується з містом D (2 тайли).
+// У знімку рахунок 4, міпл повернувся, у суперника 0. На старті рахунок кожного — 0.
+func TestUS18_US20_ScoreThroughService(t *testing.T) {
+	s, r, active, passive := placeMeepleTurn(t)
+	if got := state(s, r).Score; got[active.ID] != 0 || got[passive.ID] != 0 || len(got) != 2 {
+		t.Fatalf("рахунок до завершення = %v, want 0 у кожного", got)
+	}
+	if err := s.PlaceMeeple(r.Code, active.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	snap := state(s, r)
+	if snap.Score[active.ID] != 4 || snap.Score[passive.ID] != 0 {
+		t.Fatalf("рахунок = %v, want 4 і 0", snap.Score)
+	}
+	if len(snap.Game.Meeples) != 0 || snap.MeeplesInSupply[active.ID] != 7 {
+		t.Fatalf("meeples = %+v, meeplesInSupply = %v", snap.Game.Meeples, snap.MeeplesInSupply)
+	}
+}
+
+// US-20 «Рахунок на старті».
+func TestUS20_ScoreAtStart(t *testing.T) {
+	s := newTestService()
+	r, active, passive := startedGame(t, s)
+	if got := state(s, r).Score; got[active.ID] != 0 || got[passive.ID] != 0 || len(got) != 2 {
+		t.Fatalf("рахунок = %v, want 0 у кожного з 2 гравців", got)
 	}
 }
 

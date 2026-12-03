@@ -159,10 +159,12 @@ func PlaceMeeple(g *model.Game, seat, players int, playerID string, segment int)
 	return nil
 }
 
-// endTurn — спільне завершення ходу для skip_meeple і place_meeple: наступний гравець тягне тайл.
+// endTurn — спільне завершення ходу для skip_meeple і place_meeple: підрахунок завершених об'єктів (US-18, US-19),
+// потім наступний гравець тягне тайл.
 // Якщо тайлів, які можна покласти, не лишилося, партія завершується (Finished), а місце, номер ходу
 // і фаза лишаються значеннями на момент завершення (docs/api.md).
 func endTurn(g *model.Game, seat, players int) {
+	scoreCompleted(g)
 	if !draw(g) {
 		return
 	}

@@ -223,7 +223,7 @@ func toRoomView(snap room.Snapshot, you string) roomView {
 	r := snap.Room
 	v := roomView{Code: r.Code, Status: r.Status, HostPlayerID: r.HostPlayerID, YouPlayerID: you, Players: make([]playerView, len(r.Players)), Game: toGameView(snap)}
 	for i, p := range r.Players {
-		pv := playerView{ID: p.ID, Nickname: p.Nickname, MeeplesInSupply: snap.MeeplesInSupply[p.ID]} // score — 0 до US-18/US-20
+		pv := playerView{ID: p.ID, Nickname: p.Nickname, MeeplesInSupply: snap.MeeplesInSupply[p.ID], Score: snap.Score[p.ID]}
 		if p.Color != "" {
 			pv.Color = &p.Color
 		}

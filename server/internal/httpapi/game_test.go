@@ -243,6 +243,33 @@ func TestSocket_US07_US12_GameErrors(t *testing.T) {
 	active.readError("ILLEGAL_MEEPLE", "Міпла не можна поставити на цей сегмент")
 }
 
+// supplyOf — запас міплів гравця в знімку.
+func supplyOf(r roomView, playerID string) int {
+	for _, p := range r.Players {
+		if p.ID == playerID {
+			return p.MeeplesInSupply
+		}
+	}
+	return -1
+}
+
+// checkPlayers — запас = 7 − власні міпли на полі (US-16, US-19), рахунок не спадає (US-20); оновлює prevScore.
+func checkPlayers(t *testing.T, turn int, r roomView, prevScore map[string]int) {
+	t.Helper()
+	for _, p := range r.Players {
+		onBoard := 0
+		for _, m := range r.Game.Meeples {
+			if m.PlayerID == p.ID {
+				onBoard++
+			}
+		}
+		if p.MeeplesInSupply != 7-onBoard || p.Score < prevScore[p.ID] {
+			t.Fatalf("хід %d: %s — запас %d при %d міплах на полі, рахунок %d → %d", turn, p.Nickname, p.MeeplesInSupply, onBoard, prevScore[p.ID], p.Score)
+		}
+		prevScore[p.ID] = p.Score
+	}
+}
+
 // sameState — знімки двох гравців однакові в усьому, крім youPlayerId (US-15 «Однаковий стан у всіх»).
 func sameState(t *testing.T, a, b roomView) {
 	t.Helper()
@@ -252,10 +279,11 @@ func sameState(t *testing.T, a, b roomView) {
 	}
 }
 
-// US-13, US-15 і US-21 через WebSocket: два гравці грають усю стопку (тайл на першу допустиму позицію, міпл
+// US-13, US-15, US-18…US-21 через WebSocket: два гравці грають усю стопку (тайл на першу допустиму позицію, міпл
 // на перший допустимий сегмент, інакше без міпла). Після кожної дії обидва отримують однаковий знімок; лічильник
-// стопки лише зменшується; без повернення міплів (US-19) кожен вичерпує запас, і place_meeple дає NO_MEEPLES_LEFT
-// лише автору. У кінці — FINISHED за shortcut з api.md «Кінець стопки».
+// стопки лише зменшується; запас = 7 − власні міпли на полі (міпли повертаються із завершених об'єктів); рахунок
+// не спадає. Якщо запас вичерпався, place_meeple дає NO_MEEPLES_LEFT лише автору. У кінці — FINISHED, а finalScores
+// збігаються з рахунком у табло (shortcut до US-21–US-23, api.md «Кінець стопки»).
 func TestSocket_US15_US21_FullGame(t *testing.T) {
 	clients, ids, _ := gameLobby(t, "Ірина")
 	byID := map[string]*wsClient{ids[0]: clients[0], ids[1]: clients[1]}
@@ -268,20 +296,16 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 
 	clients[0].send(map[string]string{"type": "start_game"})
 	cur := readBoth()
-	turns, prevDeck, discarded, noMeeples := 0, 71, 0, 0
-	supply := map[string]int{ids[0]: 7, ids[1]: 7}
+	turns, prevDeck, discarded := 0, 71, 0
+	prevScore := map[string]int{}
 	for cur.Status == "PLAYING" {
 		g := cur.Game
-		// US-16: стопка зменшується щонайменше на 1 за витягування; міплів меншає лише після place_meeple.
+		// US-16: стопка зменшується щонайменше на 1 за витягування.
 		if g.DeckCount >= prevDeck || g.TurnNumber != turns+1 || g.Phase != "PLACE_TILE" || len(g.LegalPlacements) == 0 {
 			t.Fatalf("хід %d: deckCount %d → %d, turnNumber = %d, phase = %s, legalPlacements = %d",
 				turns+1, prevDeck, g.DeckCount, g.TurnNumber, g.Phase, len(g.LegalPlacements))
 		}
-		for _, p := range cur.Players {
-			if p.MeeplesInSupply != supply[p.ID] {
-				t.Fatalf("хід %d: %s має %d міплів, want %d", turns+1, p.Nickname, p.MeeplesInSupply, supply[p.ID])
-			}
-		}
+		checkPlayers(t, turns+1, cur, prevScore)
 		prevDeck = g.DeckCount
 		discarded += len(g.DiscardedTiles)
 		active, ok := byID[g.CurrentPlayerID]
@@ -290,19 +314,18 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 		}
 		lp := g.LegalPlacements[0]
 		active.send(map[string]any{"type": "place_tile", "x": lp.X, "y": lp.Y, "rotation": lp.Rotations[0]})
-		legal := readBoth().Game.LegalMeepleSegments
+		placed := readBoth()
+		legal := placed.Game.LegalMeepleSegments
 		switch {
-		case supply[g.CurrentPlayerID] == 0:
+		case supplyOf(placed, g.CurrentPlayerID) == 0:
 			if len(legal) != 0 {
 				t.Fatalf("хід %d: 0 міплів, а legalMeepleSegments = %v", turns+1, legal)
 			}
 			active.send(map[string]any{"type": "place_meeple", "segment": 0})
 			active.readError("NO_MEEPLES_LEFT", "Немає вільних міплів")
-			noMeeples++
 			active.send(map[string]string{"type": "skip_meeple"})
 		case len(legal) > 0:
 			active.send(map[string]any{"type": "place_meeple", "segment": legal[0]})
-			supply[g.CurrentPlayerID]--
 		default:
 			active.send(map[string]string{"type": "skip_meeple"})
 		}
@@ -319,15 +342,16 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 	if turns < 10 {
 		t.Fatalf("зіграно %d ходів, AC US-15 потребує щонайменше 10", turns)
 	}
-	if noMeeples == 0 || len(g.Meeples) != 14 {
-		t.Fatalf("NO_MEEPLES_LEFT отримано %d разів, міплів на полі %d, want > 0 і 14", noMeeples, len(g.Meeples))
-	}
+	checkPlayers(t, turns+1, cur, prevScore)
 	if g.CurrentTile != nil || g.LegalPlacements == nil || len(g.LegalPlacements) != 0 || len(g.FinalScores) != 2 {
 		t.Fatalf("currentTile = %+v, legalPlacements = %+v, finalScores = %+v", g.CurrentTile, g.LegalPlacements, g.FinalScores)
 	}
-	for _, f := range g.FinalScores {
-		if f != (finalScoreView{PlayerID: f.PlayerID, Winner: true}) || byID[f.PlayerID] == nil {
-			t.Fatalf("finalScores = %+v, want нулі й winner у кожного гравця", g.FinalScores)
+	// finalScores = рахунок у табло; спадно за total; winner — лише лідери; поля ще не рахуються (US-22).
+	best := g.FinalScores[0].Total
+	for i, f := range g.FinalScores {
+		if byID[f.PlayerID] == nil || f.Total != prevScore[f.PlayerID] || f.Road+f.City+f.Monastery != f.Total || f.Field != 0 ||
+			f.Winner != (f.Total == best) || (i > 0 && f.Total > g.FinalScores[i-1].Total) {
+			t.Fatalf("finalScores = %+v, рахунок у табло %v", g.FinalScores, prevScore)
 		}
 	}
 
