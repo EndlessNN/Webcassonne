@@ -24,7 +24,7 @@
 | [6.2_test_generation.md](6.2_test_generation.md) | 6. Інкремент і тестування | Тести з критеріїв приймання (Go і Vitest), прийом «зламай код навмисно» | [.claude/skills/tests-from-ac](../.claude/skills/tests-from-ac/SKILL.md), `*_test.go`, `web/src/game/*.test.ts` |
 | [6.3_qa_audit_and_debugging.md](6.3_qa_audit_and_debugging.md) | 6. Інкремент і тестування | Аудит якості тестів, виправлення багів з регресійними тестами | [docs/testing-report.md](../docs/testing-report.md) |
 | [7.0_final_product_readiness.md](7.0_final_product_readiness.md) | 7. Фінальне завдання | Репозиторій як готовий продукт: README-вітрина, демо-кімната, запуск з нуля, `.env` | [README.md](../README.md), [docs/discovery.md](../docs/discovery.md) |
-| [7.0a_e2e_browser_tests.md](7.0a_e2e_browser_tests.md) | 7. Фінальне завдання | Автоматичні тести інтерфейсу в браузері (Playwright), якщо команда прийме ADR-0009 | `web/e2e/` (після виконання) |
+| [7.0a_e2e_browser_tests.md](7.0a_e2e_browser_tests.md) | 7. Фінальне завдання | Автоматичні тести інтерфейсу в браузері (Playwright), ручний чекліст переведено на E2E, CI для E2E | `web/e2e/`, [ADR-0009](../docs/adr/0009-e2e-browser-tests.md), [.github/workflows/ci.yml](../.github/workflows/ci.yml) |
 | [7.1_final_polish.md](7.1_final_polish.md) | 7. Фінальне завдання | Полірування UI, CI, фінальний звіт з тестування, скриншоти | Після виконання |
 
 ## Що робилося не через файли промптів
