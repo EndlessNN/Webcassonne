@@ -1,7 +1,9 @@
 // Граничні сценарії (ADR-0009, матриця «Помилки входу», «Перервана партія»): US-03 «Нікнейм зайнятий»,
 // «Партія вже почалася», ABANDONED з docs/api.md. Тексти — з docs/api.md і web/src/pages.
 import { expect, test } from '@playwright/test'
-import { createRoom, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
+import { closePlayerPages, createRoom, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
+
+test.afterEach(closePlayerPages)
 
 test('зайнятий нікнейм, вхід у почату партію і перервана партія', async ({ browser }) => {
   const oleg = await newPlayerPage(browser)
@@ -24,6 +26,6 @@ test('зайнятий нікнейм, вхід у почату партію і 
 
   // ABANDONED: закриття вкладки одного гравця перериває партію для всіх (≈ 2 с, LeaveGrace).
   await iryna.close()
-  await expect(oleg.getByText('Партію перервано')).toBeVisible()
+  await expect(oleg.getByText('Партію перервано')).toBeVisible({ timeout: 5_000 }) // крок 25: ≤ 5 с
   await expectNoTurnActions(oleg)
 })

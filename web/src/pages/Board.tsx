@@ -123,6 +123,8 @@ export default function Board({
           <g
             key={`${t.x},${t.y}`}
             data-testid="placed-tile"
+            data-x={t.x}
+            data-y={t.y}
             transform={`translate(${t.x * TILE} ${t.y * TILE}) rotate(${t.rotation} 50 50)`}
           >
             <TileShape type={type} />

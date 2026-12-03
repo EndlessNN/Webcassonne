@@ -1,10 +1,18 @@
 // Спільні кроки E2E (ADR-0009). Написи — дослівно з web/src/pages.
-import { expect, type Browser, type Page } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+
+const opened: BrowserContext[] = []
 
 /** Нове вікно (окремий контекст = окремий гравець) з дозволом на буфер обміну. */
 export async function newPlayerPage(browser: Browser): Promise<Page> {
   const ctx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })
+  opened.push(ctx)
   return ctx.newPage()
+}
+
+/** Закриває вікна, відкриті newPlayerPage: вкладки одного тесту не живуть під час наступного. */
+export async function closePlayerPages(): Promise<void> {
+  await Promise.all(opened.splice(0).map((ctx) => ctx.close()))
 }
 
 /** Вхід за посиланням-запрошенням з нікнеймом (US-03); чекає на лобі. */
@@ -31,4 +39,28 @@ export async function expectNoTurnActions(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Без міпла' })).toHaveCount(0)
   await expect(page.getByTestId('legal-cell')).toHaveCount(0)
   await expect(page.getByRole('button', { name: /^Поставити міпла/ })).toHaveCount(0)
+}
+
+/** Центр клітинки поля (x, y) на екрані — від покладеного тайла як опори (тайл — квадрат клітинки). */
+export async function cellCenter(page: Page, x: number, y: number): Promise<{ x: number; y: number }> {
+  const ref = page.getByTestId('placed-tile').first()
+  const [rx, ry] = [Number(await ref.getAttribute('data-x')), Number(await ref.getAttribute('data-y'))]
+  const box = await ref.boundingBox()
+  if (!box) throw new Error('покладеного тайла не видно на екрані')
+  return { x: box.x + (x - rx + 0.5) * box.width, y: box.y + (y - ry + 0.5) * box.height }
+}
+
+/** Клік у клітинку поля (x, y), зокрема непідсвічену. */
+export async function clickCell(page: Page, x: number, y: number): Promise<void> {
+  const c = await cellCenter(page, x, y)
+  await page.mouse.click(c.x, c.y)
+}
+
+/** Координати підсвічених клітинок «x,y» (US-11). */
+export async function legalCells(page: Page): Promise<Set<string>> {
+  const out = new Set<string>()
+  for (const cell of await page.getByTestId('legal-cell').all()) {
+    out.add(`${await cell.getAttribute('data-x')},${await cell.getAttribute('data-y')}`)
+  }
+  return out
 }

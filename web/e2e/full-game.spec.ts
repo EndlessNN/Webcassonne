@@ -2,7 +2,9 @@
 // US-05, US-07, US-09, US-11…US-16, US-20, US-21…US-23. Очок не обчислюємо: колода випадкова, числа перевіряють
 // Go-тести; тут — інваріанти, які мають виконуватися за будь-якої колоди.
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
+import { closePlayerPages, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
+
+test.afterEach(closePlayerPages)
 
 const DECK_SIZE = 6 // DEMO_DECK_SIZE у playwright.config.ts
 const MAX_TURNS = 3 * DECK_SIZE // нескінченний цикл має стати падінням з поясненням, а не таймаутом
