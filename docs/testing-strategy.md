@@ -1,6 +1,6 @@
 # Тестова стратегія Webcassonne
 
-> Стек тестів — [ADR-0006](adr/0006-testing-stack.md). Очікувані значення — з [requirements.md §4](requirements.md#4-критерії-приймання-acceptance-criteria), [api.md](api.md), [tiles.md](tiles.md). Промпт: [prompts/6.1](../prompts/6.1_testing_strategy.md).
+> Стек тестів — [ADR-0006](adr/0006-testing-stack.md), E2E — [ADR-0009](adr/0009-e2e-browser-tests.md). Очікувані значення — з [requirements.md §4](requirements.md#4-критерії-приймання-acceptance-criteria), [api.md](api.md), [tiles.md](tiles.md). Промпт: [prompts/6.1](../prompts/6.1_testing_strategy.md).
 
 ## 1. Межі
 
@@ -10,7 +10,8 @@
 | Стан кімнати й ходу: старт, черга, фази, помилки, `ABANDONED`, `FINISHED` | Автотести `room` | Тут поєднуються гравці й `game`; порядок перевірок з `api.md` §1 |
 | Контракт REST і WebSocket: статуси, коди й тексти помилок, поля `room_state` | Автотести `httpapi` | Клієнт довіряє лише серверу; розбіжність з `api.md` ламає UI |
 | Чисті функції клієнта: `nextRotation`, `highlightedCells`, `tileShapes` | Vitest у `web/src/game` | Логіку US-10, US-11 видно без браузера |
-| Вигляд поля й тайлів (мури, щити), панорамування мишею, буфер обміну, клавіша R, два реальні вікна браузера | Ручний smoke-чекліст ([testing-report.md](testing-report.md)) | Залежить від браузера й очей; E2E не робимо (ADR-0006) |
+| Екрани у двох вікнах браузера: лобі, хід, синхронізація, кінець партії, «Партію перервано», помилки входу | E2E на Playwright у `web/e2e` ([ADR-0009](adr/0009-e2e-browser-tests.md)) | Зв'язка React ↔ WebSocket ↔ сервер, якої не бачать юніт-тести; партія — у демо-кімнаті з короткою стопкою |
+| Вигляд поля й тайлів (мури, щити, кольори), панорамування мишею, буфер обміну без дозволу, клавіша R, два реальні комп'ютери | Ручний smoke-чекліст ([testing-report.md](testing-report.md)) | Залежить від очей і середовища; E2E перевіряє написи й стан, а не малюнок |
 | Відновлення після відключення, мобільна верстка, навантаження | Не перевіряємо | Поза MVP (requirements.md §2) |
 
 ## 2. Рівні й інструменти
@@ -21,6 +22,7 @@
 | Сервісний | `server/internal/room` | `StartGame`, `PlaceTile`, `SkipMeeple`, `PlaceMeeple`, `Disconnect`, знімок (`Snapshot`) | `testing`, справжні `store.Memory` і `game` |
 | Інтеграційний | `server/internal/httpapi` | REST і WS через справжній сервер: розбір повідомлень, `error` лише автору, `room_state` усім, `GET /api/tiles` | `net/http/httptest`, `github.com/coder/websocket` |
 | Модульний (клієнт) | `web/src/game` | Обертання, підсвітка, геометрія тайла | Vitest, середовище `node` |
+| Наскрізний (E2E) | `web/e2e` | Два гравці в окремих контекстах браузера: `lobby.spec.ts` (US-01–US-05), `full-game.spec.ts` (партія в демо-кімнаті до фінальної таблиці, інваріанти без конкретних очок), `edge.spec.ts` (зайнятий нікнейм, почата партія, `ABANDONED`) | Playwright, Chromium; сервер піднімає `webServer` на порту 8091 з `DEMO_ROOM=1`, `DEMO_DECK_SIZE=6` |
 
 **Правило:** логіку правил тестуємо в `game`, а не через WebSocket. `httpapi` перевіряє лише контракт і доставку (по одному сценарію на код помилки, а не всі варіанти стикування).
 
@@ -80,6 +82,7 @@
 | `npm test` (з кореня) | Go-тести + Vitest, ненульовий код при будь-якому падінні |
 | `npm run test:go` / `go -C server test ./...` | Лише Go |
 | `npm run test:web` / `npm --prefix web test` | Лише Vitest |
+| `npm run test:e2e` | E2E у браузері (не входить у `npm test`). Перший раз — `npx --prefix web playwright install chromium`; на NixOS — `E2E_CHROMIUM_PATH` (ADR-0009). Прогін ≈ 8 с, 3 тести |
 | `go -C server test -race ./...` | Гонки даних. Linux/macOS; на Windows без gcc — без `-race` (prompts/5.2). Незалежність знімка від стану кімнати `-race` сам не ловить (мутація без `cloneGame` проходила) — її перевіряє `TestUS15_SnapshotIsIndependentCopy` |
 | `go -C server test -cover ./...` | Орієнтир, не ціль. Зараз (після аудиту 6.3): `game` 77.8 %, `room` 86.1 %, `httpapi` 90.5 % |
 

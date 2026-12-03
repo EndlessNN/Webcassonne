@@ -47,7 +47,7 @@ Antigravity: `/opsx-propose`, `/opsx-apply`, `/opsx-archive`.
 - **Бекенд:** Go 1.26, `net/http` (`http.ServeMux`). WebSocket — `github.com/coder/websocket`, додається з US-04.
 - **Фронтенд:** React 19 + TypeScript (strict) + Vite, лінтер oxlint. Поле — SVG без бібліотек.
 - **Сховище:** пам'ять процесу (`server/internal/store`), бази даних немає ([ADR-0004](docs/adr/0004-in-memory-storage.md)).
-- **Тести:** `go test` (табличні тести) для `game`, `room`, `httpapi`; Vitest (середовище `node`) для чистих функцій `web/src/game`; `npm test` з кореня запускає обидва ([ADR-0006](docs/adr/0006-testing-stack.md)). Що й на якому рівні тестуємо — [`docs/testing-strategy.md`](docs/testing-strategy.md); тести з критеріїв приймання пишемо за скілом [`.claude/skills/tests-from-ac`](.claude/skills/tests-from-ac/SKILL.md) (матриця, тести, «зламай код навмисно»); результати — [`docs/testing-report.md`](docs/testing-report.md).
+- **Тести:** `go test` (табличні тести) для `game`, `room`, `httpapi`; Vitest (середовище `node`) для чистих функцій `web/src/game`; `npm test` з кореня запускає обидва ([ADR-0006](docs/adr/0006-testing-stack.md)). E2E у браузері — Playwright (лише Chromium) у `web/e2e`, окрема команда `npm run test:e2e`, у `npm test` не входить ([ADR-0009](docs/adr/0009-e2e-browser-tests.md)). Що й на якому рівні тестуємо — [`docs/testing-strategy.md`](docs/testing-strategy.md); тести з критеріїв приймання пишемо за скілом [`.claude/skills/tests-from-ac`](.claude/skills/tests-from-ac/SKILL.md) (матриця, тести, «зламай код навмисно»); результати — [`docs/testing-report.md`](docs/testing-report.md).
 
 Нова технологія або бібліотека (БД, router, state-менеджер, UI-кіт, Socket.IO, веб-фреймворк) — рішення команди через новий ADR. Пропонуй, не впроваджуй.
 
@@ -74,6 +74,8 @@ web/                     React + TS + Vite
   src/pages/             Home (US-01), Invite (US-03), Lobby (US-02, US-04, US-05), NicknameForm,
                          Game (екран партії), Board (SVG-поле, US-08), TileShape (схематичний тайл)
   src/game/              чисті функції клієнта без React: обертання, підсвітка, геометрія тайла
+  e2e/                   E2E на Playwright: два гравці в окремих контекстах браузера (ADR-0009);
+                         playwright.config.ts піднімає сервер на :8091 з демо-кімнатою
 ```
 
 Залежності лише в один бік: `httpapi` → `room` → `game` → `model`. `store` знає лише `model`. `game` не знає про мережу, кімнати й сховище.
@@ -97,6 +99,9 @@ npm run test:go                     # = go -C server test ./...
 npm run test:web                    # = npm --prefix web test (Vitest)
 go -C server test -race ./...       # гонки даних (потрібен gcc)
 go -C server test -cover ./...      # покриття — орієнтир
+npm run test:e2e                    # E2E у браузері (Playwright, Chromium); не входить у npm test
+                                    # перший раз: npx --prefix web playwright install chromium
+                                    # NixOS: E2E_CHROMIUM_PATH=<шлях до chromium з nixpkgs> (ADR-0009)
 
 # Перевірки
 go -C server vet ./...

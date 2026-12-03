@@ -111,12 +111,13 @@ Webcassonne: http://localhost:8090
 
 ```bash
 npm test                          # усі автотести: Go + Vitest
+npm run test:e2e                  # E2E у браузері: два гравці від лобі до фінальної таблиці (Playwright)
 go -C server test -race ./...     # гонки даних (потрібен gcc; на Windows без gcc — без -race)
 go -C server vet ./... && gofmt -l server
 npm --prefix web run lint && npm --prefix web run build
 ```
 
-Стратегія тестування — [docs/testing-strategy.md](docs/testing-strategy.md), звіт — [docs/testing-report.md](docs/testing-report.md).
+Перед першим `npm run test:e2e` встановіть браузер: `npx --prefix web playwright install chromium` (сервер для E2E тест піднімає сам на порту 8091). Стратегія тестування — [docs/testing-strategy.md](docs/testing-strategy.md), звіт — [docs/testing-report.md](docs/testing-report.md).
 
 ## Карта репозиторію
 
@@ -138,7 +139,7 @@ npm --prefix web run lint && npm --prefix web run build
 | [docs/requirements.md](docs/requirements.md) | Шлях користувача, історії US-01…US-23, критерії приймання |
 | [docs/discovery.md](docs/discovery.md) | Проблема, користувач, межі MVP, ранні дослідження |
 | [docs/technical-analysis.md](docs/technical-analysis.md) | Сутності, життєві цикли, заборони, припущення |
-| [docs/adr/](docs/adr/) | Архітектурні рішення (ADR-0001…0008) |
+| [docs/adr/](docs/adr/) | Архітектурні рішення (ADR-0001…0009) |
 | [docs/data-model.md](docs/data-model.md), [docs/api.md](docs/api.md) | Модель даних; REST, WebSocket, коди помилок, демо-кімната |
 | [docs/tiles.md](docs/tiles.md) | Каталог 72 тайлів, звірений з фізичною копією; превʼю — `docs/tiles-preview.html` |
 | [docs/testing-strategy.md](docs/testing-strategy.md), [docs/testing-report.md](docs/testing-report.md) | Тестова стратегія і звіт з тестування |
