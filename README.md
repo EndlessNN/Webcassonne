@@ -130,7 +130,7 @@ npm --prefix web run lint && npm --prefix web run build
 │   └── internal/              httpapi (REST/WS) → room (кімнати, партія) → game (чисті правила й очки) → model; store (пам'ять)
 ├── web/                       клієнт React + TypeScript + Vite; поле — SVG
 ├── docs/                      документація (нижче)
-├── openspec/                  зміни OpenSpec: план і специфікації US-13, US-18–US-23
+├── openspec/                  специфікації поточної поведінки (specs/) і архів змін OpenSpec
 ├── .github/workflows/ci.yml   CI: Go (Linux і Windows), web, smoke-запуск за README, E2E
 ├── prompts/                   промпти курсу за практиками
 ├── .env.example               шаблон змінних оточення
