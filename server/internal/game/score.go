@@ -25,6 +25,18 @@ func Score(g *model.Game, playerID string) int {
 	return n
 }
 
+// LastTurnScores — нарахування під час гри за останній завершений хід (turnNumber − 1) у порядку нарахування
+// (US-20, docs/api.md «game.lastTurnScores»); фінальні не входять. Ніколи не nil.
+func LastTurnScores(g *model.Game) []model.ScoreEntry {
+	out := []model.ScoreEntry{}
+	for _, e := range g.Scores {
+		if e.TurnNumber == g.TurnNumber-1 && !e.Final {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // FinalScores — фінальна таблиця (US-23) з усіх нарахувань партії: суми за категоріями, відсортовані за total спадно
 // (при рівності — у порядку playerIDs, тобто ходу); winner — усі з найбільшим total.
 // Фінальні нарахування (US-21, US-22, final: true) входять у ті самі категорії (US-23).

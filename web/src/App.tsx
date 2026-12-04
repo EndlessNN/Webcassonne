@@ -29,7 +29,7 @@ export default function App() {
       <h1>
         <a href="/">Webcassonne</a>
       </h1>
-      {serverDown && <p className="fail">Сервер недоступний. Запустіть go -C server run ./cmd/server</p>}
+      {serverDown && <p className="fail">Сервер недоступний. Запустіть npm start</p>}
       {session ? (
         <Lobby session={session} />
       ) : inviteCode ? (

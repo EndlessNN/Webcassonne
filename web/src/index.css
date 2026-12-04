@@ -1,31 +1,141 @@
+/* Палітра: світла тема за замовчуванням, темна — за налаштуванням системи. Поле й тайли мають власні кольори
+   (частина зображення тайла) і від теми не залежать. */
 :root {
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.4;
   color-scheme: light dark;
+
+  --bg: #f7f5f0;
+  --fg: #1f1d1a;
+  --muted: #6b665e;
+  --border: #d6d0c4;
+  --panel: #ffffff;
+  --accent: #b26a00;
+  --accent-bg: #fff4e0;
+  --ok: #2e7d32;
+  --fail: #c62828;
+  --fail-bg: #fdecea;
+  --note-bg: #fff3cd;
+  --note-fg: #5c4400;
+  --current-row: rgba(249, 168, 37, 0.25);
+  --last-tile: #00acc1;
+
+  color: var(--fg);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1b1a18;
+    --fg: #ece8e0;
+    --muted: #a39d92;
+    --border: #45413b;
+    --panel: #26241f;
+    --accent: #ffb74d;
+    --accent-bg: #3a2d16;
+    --ok: #81c784;
+    --fail: #ef9a9a;
+    --fail-bg: #3b1f1f;
+    --note-bg: #3d3416;
+    --note-fg: #ffe08a;
+    --current-row: rgba(249, 168, 37, 0.18);
+  }
 }
 
 body {
   margin: 0 auto;
   max-width: 1200px;
-  padding: 2rem 1rem;
+  padding: 1.5rem 1rem 2rem;
 }
 
-.ok { color: green; }
-.fail { color: crimson; }
-
+h1 { margin: 0 0 1rem; }
 h1 a { color: inherit; text-decoration: none; }
+h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+
+.ok { color: var(--ok); }
+.fail { color: var(--fail); }
+.hint { color: var(--muted); font-size: 0.9em; }
 .row { display: flex; gap: 0.5rem; margin: 0.25rem 0; }
-input, button { font: inherit; padding: 0.3rem 0.6rem; }
-.hint { color: GrayText; font-size: 0.9em; }
+
+input, button, .button {
+  font: inherit;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--fg);
+}
+button, .button { cursor: pointer; display: inline-block; text-decoration: none; }
+button:hover, .button:hover { border-color: var(--accent); }
+button:focus-visible, .button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* Екран партії */
-.game { display: flex; gap: 1rem; align-items: flex-start; }
+.game { display: flex; gap: 1.25rem; align-items: flex-start; }
 .board-wrap { flex: 1; min-width: 0; }
-.board { display: block; width: 100%; border: 1px solid #999; touch-action: none; user-select: none; }
-.panel { width: 300px; flex-shrink: 0; }
-.turn { font-size: 1.3em; font-weight: 600; margin-top: 0; }
-.note { background: #fff3cd; color: #5c4400; padding: 0.4rem 0.6rem; border-radius: 4px; }
-.current-tile { width: 120px; height: 120px; border: 1px solid #999; display: block; margin-bottom: 0.5rem; }
-.players { border-collapse: collapse; width: 100%; margin: 0.5rem 0; }
-.players th, .players td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid #ccc; }
-.players tr.current { font-weight: 700; background: rgba(249, 168, 37, 0.25); }
-.swatch { display: inline-block; width: 0.8em; height: 0.8em; border-radius: 50%; margin-right: 0.4em; vertical-align: -0.05em; }
+.board-box { position: relative; }
+.board {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  touch-action: none;
+  user-select: none;
+}
+.to-center { position: absolute; top: 0.5rem; right: 0.5rem; opacity: 0.92; }
+.last-tile { stroke: var(--last-tile); }
+
+.panel {
+  width: 320px;
+  flex-shrink: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+}
+.panel > :first-child { margin-top: 0; }
+.turn { font-size: 1.3em; font-weight: 600; margin: 0 0 0.6rem; }
+.note { background: var(--note-bg); color: var(--note-fg); padding: 0.4rem 0.6rem; border-radius: 6px; }
+.current-tile { width: 120px; height: 120px; border: 1px solid var(--border); display: block; margin-bottom: 0.5rem; }
+
+/* Табло і фінальна таблиця */
+.players { border-collapse: collapse; width: 100%; margin: 0.5rem 0; font-variant-numeric: tabular-nums; }
+.players th, .players td { text-align: left; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--border); }
+.players th { color: var(--muted); font-weight: 500; font-size: 0.85em; }
+.players td + td, .players th + th { text-align: right; }
+.players td:nth-child(2), .players th:nth-child(2) { text-align: left; }
+.players.final td:nth-child(2), .players.final th:nth-child(2) { text-align: right; }
+.players tr.current { font-weight: 700; background: var(--current-row); }
+.swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 50%;
+  margin-right: 0.4em;
+  vertical-align: -0.05em;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+/* Банери кінця партії (US-23) і перерваної партії */
+.banner {
+  background: var(--accent-bg);
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  padding: 0.8rem 0.9rem;
+  margin-bottom: 1rem;
+}
+.banner-fail { background: var(--fail-bg); border-color: var(--fail); }
+.banner-title { font-size: 1.3em; font-weight: 700; margin: 0; }
+.banner-fail .banner-title { color: var(--fail); }
+.banner-winner { font-size: 1.15em; font-weight: 600; margin: 0.3rem 0 0.4rem; }
+.banner .button { margin-top: 0.6rem; }
+
+/* Підказка про очки (US-20) */
+.score-hint {
+  border-left: 4px solid var(--accent);
+  background: var(--accent-bg);
+  border-radius: 4px;
+  padding: 0.4rem 0.7rem;
+  margin-bottom: 0.8rem;
+  font-weight: 600;
+}
+.score-hint p { margin: 0.1rem 0; }

@@ -22,6 +22,7 @@ function gameView(patch: Partial<GameView> = {}): GameView {
       { x: 0, y: -1, tileTypeId: 'E', rotation: 180 },
     ],
     meeples: [],
+    lastTurnScores: [],
     finalScores: null,
     ...patch,
   }

@@ -32,6 +32,7 @@ function gameView(legalPlacements: LegalPlacement[], patch: Partial<GameView> = 
     legalMeepleSegments: [],
     tiles: [{ x: 0, y: 0, tileTypeId: 'D', rotation: 0 }],
     meeples: [],
+    lastTurnScores: [],
     finalScores: null,
     ...patch,
   }

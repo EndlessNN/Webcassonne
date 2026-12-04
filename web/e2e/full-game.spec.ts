@@ -11,7 +11,7 @@ const MAX_TURNS = 3 * DECK_SIZE // нескінченний цикл має ст
 
 /** Табло без позначки «(ви)», яка різна у вікнах. */
 async function scoreboard(page: Page): Promise<string> {
-  return (await page.getByRole('table').first().innerText()).replaceAll(' (ви)', '')
+  return (await page.getByRole('table').filter({ hasText: 'Міпли' }).innerText()).replaceAll(' (ви)', '')
 }
 
 async function deckCount(page: Page): Promise<number> {
@@ -95,7 +95,7 @@ test('партія в демо-кімнаті до фінальної табли
 
   // Рахунок з табло: нікнейм → «Очки».
   const scores = new Map<string, number>()
-  for (const row of await oleg.getByRole('table').first().locator('tbody tr').all()) {
+  for (const row of await oleg.getByRole('table').filter({ hasText: 'Міпли' }).locator('tbody tr').all()) {
     const cells = await row.locator('td').allInnerTexts()
     scores.set(cells[1].replace(' (ви)', '').trim(), Number(cells[3]))
   }
