@@ -37,6 +37,7 @@ var (
 	errEmptyNickname  = &Error{Code: "VALIDATION_ERROR", Message: "Введіть нікнейм", Field: "nickname"}
 	errLongNickname   = &Error{Code: "VALIDATION_ERROR", Message: "Нікнейм — від 1 до 20 символів", Field: "nickname"}
 	errDemoExists     = errors.New("демо-кімната вже існує")
+	errDemoDeckSize   = errors.New("розмір стопки демо-кімнати має бути від 1 до 71")
 	codeAlphabet      = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	defaultLeaveGrace = 2 * time.Second
 )
@@ -100,7 +101,7 @@ func (s *Service) Create(nickname string) (*model.Room, *model.Player, error) {
 // Далі діють звичайні правила: організатор — перший, хто приєднався.
 func (s *Service) CreateDemo(deckSize int) (string, error) {
 	if deckSize < 1 || deckSize > game.TotalTiles-1 {
-		return "", game.ErrDeckSize
+		return "", errDemoDeckSize
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

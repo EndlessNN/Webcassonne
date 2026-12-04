@@ -221,3 +221,19 @@ func TestDemoRoom_OldPlayerDisconnectAfterRenew(t *testing.T) {
 	}
 	_ = b
 }
+
+// ADR-0008: розмір стопки демо-кімнати — 1…71 (0 тут не означає «повна стопка», як у game.New).
+func TestCreateDemo_DeckSizeBounds(t *testing.T) {
+	for _, size := range []int{0, 72} {
+		s := newTestService()
+		if _, err := s.CreateDemo(size); err != errDemoDeckSize {
+			t.Fatalf("size %d: err = %v, want %v", size, err, errDemoDeckSize)
+		}
+		if s.store.RoomCount() != 0 {
+			t.Fatalf("size %d: кімнату створено попри помилку", size)
+		}
+	}
+	if errDemoDeckSize.Error() != "розмір стопки демо-кімнати має бути від 1 до 71" {
+		t.Fatalf("текст помилки: %q", errDemoDeckSize)
+	}
+}
