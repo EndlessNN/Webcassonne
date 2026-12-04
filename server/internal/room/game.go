@@ -30,13 +30,14 @@ var colorsBySeat = [model.MaxPlayers]model.Color{model.ColorRed, model.ColorBlue
 
 // Snapshot — знімок кімнати для читання поза s.mu разом з обчисленими полями room_state.
 type Snapshot struct {
-	model.Room                            // глибока копія
-	LegalPlacements     []game.Placement  // лише у PLAYING, фаза PLACE_TILE; інакше nil
-	LegalMeepleSegments []int             // US-13: для активного гравця у PLAYING; ніколи не nil
-	FinalScores         []game.FinalScore // лише у FINISHED; інакше nil
-	MeeplesInSupply     map[string]int    // playerID → міпли в запасі (US-16)
-	Score               map[string]int    // playerID → рахунок (US-20); 0 у лобі й на старті
-	SeatPlayer          map[int]string    // місце → playerID
+	model.Room                             // глибока копія
+	LegalPlacements     []game.Placement   // лише у PLAYING, фаза PLACE_TILE; інакше nil
+	LegalMeepleSegments []int              // US-13: для активного гравця у PLAYING; ніколи не nil
+	FinalScores         []game.FinalScore  // лише у FINISHED; інакше nil
+	LastTurnScores      []model.ScoreEntry // US-20: нарахування ходу turnNumber − 1, лише у PLAYING; ніколи не nil
+	MeeplesInSupply     map[string]int     // playerID → міпли в запасі (US-16)
+	Score               map[string]int     // playerID → рахунок (US-20); 0 у лобі й на старті
+	SeatPlayer          map[int]string     // місце → playerID
 }
 
 // TileCatalog — статичний каталог типів тайлів для GET /api/tiles.
@@ -170,7 +171,7 @@ func snapshot(r *model.Room) Snapshot {
 		pc := *p
 		c.Players[i] = &pc
 	}
-	snap := Snapshot{LegalMeepleSegments: []int{}, MeeplesInSupply: map[string]int{}, Score: map[string]int{}, SeatPlayer: map[int]string{}}
+	snap := Snapshot{LegalMeepleSegments: []int{}, LastTurnScores: []model.ScoreEntry{}, MeeplesInSupply: map[string]int{}, Score: map[string]int{}, SeatPlayer: map[int]string{}}
 	for _, p := range r.Players {
 		snap.MeeplesInSupply[p.ID] = model.MeeplesPerPlayer
 	}
@@ -187,6 +188,7 @@ func snapshot(r *model.Room) Snapshot {
 		}
 		if r.Status == model.RoomPlaying {
 			snap.LegalMeepleSegments = game.LegalMeepleSegments(g, snap.SeatPlayer[g.CurrentSeat])
+			snap.LastTurnScores = game.LastTurnScores(g)
 		}
 		if r.Status == model.RoomFinished {
 			ids := make([]string, len(r.Players)) // за порядком ходу

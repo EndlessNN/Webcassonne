@@ -2,7 +2,7 @@
 // US-05, US-07, US-09, US-11…US-16, US-20, US-21…US-23. Очок не обчислюємо: колода випадкова, числа перевіряють
 // Go-тести; тут — інваріанти, які мають виконуватися за будь-якої колоди.
 import { expect, test, type Page } from '@playwright/test'
-import { closePlayerPages, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
+import { clickOnBoard, closePlayerPages, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
 
 test.afterEach(closePlayerPages)
 
@@ -11,7 +11,7 @@ const MAX_TURNS = 3 * DECK_SIZE // нескінченний цикл має ст
 
 /** Табло без позначки «(ви)», яка різна у вікнах. */
 async function scoreboard(page: Page): Promise<string> {
-  return (await page.getByRole('table').first().innerText()).replaceAll(' (ви)', '')
+  return (await page.getByRole('table').filter({ hasText: 'Міпли' }).innerText()).replaceAll(' (ви)', '')
 }
 
 async function deckCount(page: Page): Promise<number> {
@@ -59,7 +59,7 @@ test('партія в демо-кімнаті до фінальної табли
     for (let r = 0; r < 4 && (await cells.count()) === 0; r++) {
       await active.getByRole('button', { name: 'Повернути' }).click()
     }
-    await cells.first().click()
+    await clickOnBoard(active, cells.first())
 
     // US-12, US-15: тайл з'являється в обох вікнах.
     tiles++
@@ -67,7 +67,7 @@ test('партія в демо-кімнаті до фінальної табли
 
     // US-13 / US-14: міпл на перший доступний об'єкт, інакше «Без міпла».
     const markers = active.getByRole('button', { name: /^Поставити міпла/ })
-    if ((await markers.count()) > 0) await markers.first().click()
+    if ((await markers.count()) > 0) await clickOnBoard(active, markers.first())
     else await active.getByRole('button', { name: 'Без міпла' }).click()
 
     await turnSettled(active, false)
@@ -95,7 +95,7 @@ test('партія в демо-кімнаті до фінальної табли
 
   // Рахунок з табло: нікнейм → «Очки».
   const scores = new Map<string, number>()
-  for (const row of await oleg.getByRole('table').first().locator('tbody tr').all()) {
+  for (const row of await oleg.getByRole('table').filter({ hasText: 'Міпли' }).locator('tbody tr').all()) {
     const cells = await row.locator('td').allInnerTexts()
     scores.set(cells[1].replace(' (ви)', '').trim(), Number(cells[3]))
   }

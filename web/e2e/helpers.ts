@@ -1,5 +1,5 @@
 // Спільні кроки E2E (ADR-0009). Написи — дослівно з web/src/pages.
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test'
 
 const opened: BrowserContext[] = []
 
@@ -63,4 +63,29 @@ export async function legalCells(page: Page): Promise<Set<string>> {
     out.add(`${await cell.getAttribute('data-x')},${await cell.getAttribute('data-y')}`)
   }
   return out
+}
+
+/**
+ * Клік по клітинці або маркеру на полі. Якщо ціль поза видимою частиною SVG (випадкова колода витягла ланцюжок
+ * тайлів за край), спершу перетягуємо поле так, щоб ціль опинилася в центрі, — як зробив би гравець (US-08).
+ * Прокрутити вміст SVG Playwright не може, тож без цього клік чекав би до тайм-ауту.
+ */
+export async function clickOnBoard(page: Page, target: Locator): Promise<void> {
+  const board = await page.locator('svg.board').boundingBox()
+  const box = await target.boundingBox()
+  if (!board || !box) throw new Error('поля або цілі не видно')
+  const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2]
+  const margin = 20
+  const inside =
+    cx > board.x + margin && cx < board.x + board.width - margin && cy > board.y + margin && cy < board.y + board.height - margin
+  if (!inside) {
+    // Перетягування починається в центрі поля: ціль поза видимою частиною, тож під курсором її маркера немає.
+    const [sx, sy] = [board.x + board.width / 2, board.y + board.height / 2]
+    await page.mouse.move(sx, sy)
+    await page.mouse.down()
+    await page.mouse.move(sx + (sx - cx) / 2, sy + (sy - cy) / 2, { steps: 5 })
+    await page.mouse.move(sx + (sx - cx), sy + (sy - cy), { steps: 5 })
+    await page.mouse.up()
+  }
+  await target.click()
 }

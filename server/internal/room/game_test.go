@@ -736,3 +736,59 @@ func TestUS14_SkipMeeple(t *testing.T) {
 		t.Fatalf("currentTile = %q, deckCount = %d, meeplesInSupply = %v", g.CurrentTile, len(g.Deck), snap.MeeplesInSupply)
 	}
 }
+
+// US-20, spec feature-scoring «Нарахування останнього ходу»: у PLAYING знімок містить нарахування ходу turnNumber − 1.
+// Ірина (активна) ставить міпла на місто E, яке цим тайлом завершується з містом D: 2 тайли = 4 очки (як у
+// TestUS18_US20_ScoreThroughService). Нарахування не змінюються до наступного переходу ходу; хід без очок дає [].
+func TestUS20_LastTurnScores(t *testing.T) {
+	s, r, active, passive := placeMeepleTurn(t)
+	if got := state(s, r).LastTurnScores; got == nil || len(got) != 0 {
+		t.Fatalf("на старті lastTurnScores = %#v, want []", got)
+	}
+	if err := s.PlaceMeeple(r.Code, active.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	want := []model.ScoreEntry{{PlayerID: active.ID, Category: model.FeatureCity, Points: 4, TurnNumber: 1}}
+	snap := state(s, r)
+	if snap.Game.TurnNumber != 2 || !slices.Equal(snap.LastTurnScores, want) {
+		t.Fatalf("turn = %d, lastTurnScores = %+v, want 2, %+v", snap.Game.TurnNumber, snap.LastTurnScores, want)
+	}
+
+	// Наступний гравець кладе тайл: той самий turnNumber, ті самі нарахування.
+	p := snap.LegalPlacements[0]
+	if err := s.PlaceTile(r.Code, passive.ID, p.Pos, p.Rotations[0]); err != nil {
+		t.Fatal(err)
+	}
+	if got := state(s, r).LastTurnScores; !slices.Equal(got, want) {
+		t.Fatalf("після place_tile lastTurnScores = %+v, want %+v", got, want)
+	}
+
+	// Хід без міплів на завершених об'єктах — без нарахувань.
+	if err := s.SkipMeeple(r.Code, passive.ID); err != nil {
+		t.Fatal(err)
+	}
+	snap = state(s, r)
+	if snap.Game.TurnNumber != 3 || snap.LastTurnScores == nil || len(snap.LastTurnScores) != 0 {
+		t.Fatalf("turn = %d, lastTurnScores = %#v, want 3, []", snap.Game.TurnNumber, snap.LastTurnScores)
+	}
+}
+
+// US-20: у FINISHED підказок немає — lastTurnScores = [], хоча останній хід завершив місто (очки — у finalScores).
+func TestUS20_LastTurnScoresFinished(t *testing.T) {
+	s := newTestService()
+	r, active, _ := startedGame(t, s)
+	setTurn(s, r, "E", []string{})
+	if err := s.PlaceTile(r.Code, active.ID, model.Position{X: 0, Y: -1}, 180); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.PlaceMeeple(r.Code, active.ID, 0); err != nil {
+		t.Fatal(err)
+	}
+	snap := state(s, r)
+	if snap.Status != model.RoomFinished || snap.Score[active.ID] != 4 {
+		t.Fatalf("status = %s, score = %v, want FINISHED і 4", snap.Status, snap.Score)
+	}
+	if snap.LastTurnScores == nil || len(snap.LastTurnScores) != 0 {
+		t.Fatalf("lastTurnScores = %#v, want []", snap.LastTurnScores)
+	}
+}

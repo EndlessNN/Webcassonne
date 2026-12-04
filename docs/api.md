@@ -220,6 +220,7 @@ WS-помилки надсилаються лише автору дії і не 
       "legalMeepleSegments": [],
       "tiles": [ { "x": 0, "y": 0, "tileTypeId": "D", "rotation": 0 } ],
       "meeples": [ { "playerId": "3f1c…", "x": 0, "y": 0, "segment": 1 } ],
+      "lastTurnScores": [ { "playerId": "3f1c…", "category": "CITY", "points": 4 } ],
       "finalScores": null
     }
   }
@@ -240,6 +241,8 @@ WS-помилки надсилаються лише автору дії і не 
 | `game.legalPlacements` | US-11 | Лише у фазі `PLACE_TILE` статусу `PLAYING`, для всіх 4 обертань; інакше `[]` |
 | `game.legalMeepleSegments` | US-13 | Лише у фазі `PLACE_MEEPLE`, сегменти щойно покладеного тайла, об'єкт яких не має жодного міпла; `[]` при 0 вільних міплів і в інших фазах |
 | `game.phase`, `game.currentPlayerId` | US-07 | У `FINISHED` і `ABANDONED` лишаються значеннями на момент завершення; UI спершу дивиться на `room.status` |
+| `game.tiles` | US-06, US-15 | У порядку кладіння: першим — стартовий тайл, далі за зростанням номера ходу, на якому тайл покладено (кожен хід кладе рівно один тайл). Останній елемент — тайл, покладений останнім, зокрема щойно покладений у фазі `PLACE_MEEPLE` |
+| `game.lastTurnScores` | US-20 | Нарахування (`playerId`, `category`: `ROAD`/`CITY`/`MONASTERY`, `points`) за завершені об'єкти на останньому завершеному ході, тобто на ході `turnNumber − 1`, у порядку нарахування. Лише в `PLAYING`; хід без очок, перший хід, `FINISHED` і `ABANDONED` — `[]`. Фінальні нарахування сюди не входять. Однакове в усіх знімках того самого `turnNumber`: клієнт показує підказку «+4 Олег — місто», лише коли `turnNumber` змінився |
 | `game.finalScores` | US-21…US-23 | Не `null` лише при `FINISHED` |
 
 ✅ **Кінець стопки (US-21…US-23).** Якщо після `place_meeple` або `skip_meeple` стопка порожня або всі тайли, що лишилися, автоматично скинуто (AC US-21 «Останній тайл скинуто»), сервер спершу рахує завершені об'єкти цього ходу (US-18), потім виконує фінальний підрахунок і в тому самому знімку переводить кімнату у `FINISHED`: `currentTile = null`, `deckCount = 0`.
@@ -265,7 +268,7 @@ WS-помилки надсилаються лише автору дії і не 
 
 ### Чого в знімку немає (заборона 9)
 
-`token` будь-якого гравця, порядок `deck`, внутрішні `ScoreEntry` (лише суми).
+`token` будь-якого гравця, порядок `deck`, історія `ScoreEntry`: лише суми (`players[].score`, `finalScores`) і нарахування останнього ходу (`lastTurnScores`) без `turnNumber` і `final`.
 
 ---
 
@@ -284,5 +287,5 @@ WS-помилки надсилаються лише автору дії і не 
 | US-09, US-16 | `currentTile`, `discardedTiles`, `deckCount`, `meeplesInSupply` |
 | US-11, US-12 | `legalPlacements`, `place_tile` |
 | US-13, US-14 | `legalMeepleSegments`, `place_meeple`, `skip_meeple` |
-| US-18, US-19, US-20 | `players[].score`, зменшення `meeples` |
+| US-18, US-19, US-20 | `players[].score`, `lastTurnScores`, зменшення `meeples` |
 | US-21, US-22, US-23 | `finalScores` |

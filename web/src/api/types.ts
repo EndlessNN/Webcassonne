@@ -71,6 +71,13 @@ export interface MeepleView {
   segment: number
 }
 
+// Нарахування останнього завершеного ходу (US-20, docs/api.md «game.lastTurnScores»).
+export interface ScoreAward {
+  playerId: string
+  category: FeatureType
+  points: number
+}
+
 export interface FinalScore {
   playerId: string
   road: number
@@ -90,8 +97,9 @@ export interface GameView {
   discardedTiles: TileRef[]
   legalPlacements: LegalPlacement[]
   legalMeepleSegments: number[]
-  tiles: PlacedTileView[]
+  tiles: PlacedTileView[] // у порядку кладіння; останній — покладений останнім (US-15)
   meeples: MeepleView[]
+  lastTurnScores: ScoreAward[]
   finalScores: FinalScore[] | null
 }
 

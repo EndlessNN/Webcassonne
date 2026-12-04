@@ -2,6 +2,7 @@ import { useRef, useState, type PointerEvent } from 'react'
 import type { FeatureType, MeepleView, PlacedTileView, Rotation, TileType } from '../api/types'
 import type { Cell } from '../game/highlight'
 import type { MeepleTargets } from '../game/meeple'
+import { lastTile } from '../game/screen'
 import { segmentAnchor } from '../game/tileShapes'
 import TileShape from './TileShape'
 
@@ -9,6 +10,7 @@ const TILE = 100 // розмір тайла в одиницях SVG
 const VIEW_W = 1000
 const VIEW_H = 640
 const DRAG_THRESHOLD = 4 // px: менший рух — це клік, а не перетягування
+const START_CENTER = { x: TILE / 2, y: TILE / 2 } // центр стартового тайла: він завжди в (0, 0)
 const ROLE: Record<FeatureType, string> = { ROAD: 'розбійник', CITY: 'лицар', MONASTERY: 'монах', FIELD: 'селянин' }
 
 interface Props {
@@ -33,7 +35,8 @@ interface Drag {
 }
 
 // Поле на SVG (ADR-0002): тайли й міпли (US-06), панорамування мишею зміною viewBox (US-08),
-// підсвітка з legalPlacements (US-11), клік по клітинці (US-12), маркери для міпла (US-13).
+// підсвітка з legalPlacements (US-11), клік по клітинці (US-12), маркери для міпла (US-13),
+// рамка останнього покладеного тайла (US-15) і кнопка «До центру» (US-08).
 // Стикування й зайнятість не перевіряє — це робить сервер.
 export default function Board({
   tiles,
@@ -48,7 +51,7 @@ export default function Board({
   onSegmentClick,
 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
-  const [center, setCenter] = useState({ x: TILE / 2, y: TILE / 2 }) // центр стартового тайла
+  const [center, setCenter] = useState(START_CENTER)
   const [drag, setDrag] = useState<Drag | null>(null)
   const [hover, setHover] = useState<Cell | null>(null)
 
@@ -102,110 +105,131 @@ export default function Board({
   }
 
   const isHighlighted = (c: Cell | null) => c !== null && highlighted.some((h) => h.x === c.x && h.y === c.y)
+  const last = lastTile(tiles)
 
   return (
-    <svg
-      ref={svgRef}
-      className="board"
-      viewBox={`${viewX} ${viewY} ${VIEW_W} ${VIEW_H}`}
-      style={{ cursor: drag?.moved ? 'grabbing' : 'grab' }}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={() => setDrag(null)}
-      onPointerLeave={() => setHover(null)}
-    >
-      <rect x={viewX} y={viewY} width={VIEW_W} height={VIEW_H} fill="#e9e4d8" />
-      {tiles.map((t) => {
-        const type = catalog.get(t.tileTypeId)
-        if (!type) return null
-        return (
+    <div className="board-box">
+      <svg
+        ref={svgRef}
+        className="board"
+        viewBox={`${viewX} ${viewY} ${VIEW_W} ${VIEW_H}`}
+        style={{ cursor: drag?.moved ? 'grabbing' : 'grab' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => setDrag(null)}
+        onPointerLeave={() => setHover(null)}
+      >
+        <rect x={viewX} y={viewY} width={VIEW_W} height={VIEW_H} fill="#e9e4d8" />
+        {tiles.map((t) => {
+          const type = catalog.get(t.tileTypeId)
+          if (!type) return null
+          return (
+            <g
+              key={`${t.x},${t.y}`}
+              data-testid="placed-tile"
+              data-x={t.x}
+              data-y={t.y}
+              transform={`translate(${t.x * TILE} ${t.y * TILE}) rotate(${t.rotation} 50 50)`}
+            >
+              <TileShape type={type} />
+              {meeples
+                .filter((m) => m.x === t.x && m.y === t.y)
+                .map((m) => {
+                  const seg = type.segments[m.segment]
+                  if (!seg) return null
+                  const [x, y] = segmentAnchor(seg)
+                  return (
+                    <circle
+                      key={m.segment}
+                      data-testid="meeple"
+                      cx={x}
+                      cy={y}
+                      r={9}
+                      fill={meepleColor(m.playerId)}
+                      stroke="#fff"
+                      strokeWidth={2}
+                    />
+                  )
+                })}
+              {meepleTargets?.cell.x === t.x &&
+                meepleTargets.cell.y === t.y &&
+                meepleTargets.segments.map((s) => {
+                  const seg = type.segments[s]
+                  if (!seg) return null
+                  const [x, y] = segmentAnchor(seg)
+                  const choose = () => onSegmentClick(s)
+                  return (
+                    <circle
+                      key={`target${s}`}
+                      cx={x}
+                      cy={y}
+                      r={9}
+                      fill={meepleColorOfYou}
+                      fillOpacity={0.35}
+                      stroke={meepleColorOfYou}
+                      strokeWidth={2}
+                      strokeDasharray="3 2"
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Поставити міпла: ${ROLE[seg.type]}`}
+                      style={{ cursor: 'pointer' }}
+                      onPointerDown={(e) => {
+                        e.stopPropagation() // клік по маркеру не запускає перетягування поля
+                        choose()
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') choose()
+                      }}
+                    />
+                  )
+                })}
+            </g>
+          )
+        })}
+        {last && (
+          <rect
+            className="last-tile"
+            data-testid="last-tile"
+            data-x={last.x}
+            data-y={last.y}
+            x={last.x * TILE + 2}
+            y={last.y * TILE + 2}
+            width={TILE - 4}
+            height={TILE - 4}
+            fill="none"
+            strokeWidth={4}
+            pointerEvents="none"
+          />
+        )}
+        {highlighted.map((c) => (
+          <rect
+            key={`h${c.x},${c.y}`}
+            data-testid="legal-cell"
+            data-x={c.x}
+            data-y={c.y}
+            x={c.x * TILE + 3}
+            y={c.y * TILE + 3}
+            width={TILE - 6}
+            height={TILE - 6}
+            fill="rgba(255, 235, 59, 0.35)"
+            stroke="#f9a825"
+            strokeWidth={4}
+          />
+        ))}
+        {ghost && hover && isHighlighted(hover) && (
           <g
-            key={`${t.x},${t.y}`}
-            data-testid="placed-tile"
-            data-x={t.x}
-            data-y={t.y}
-            transform={`translate(${t.x * TILE} ${t.y * TILE}) rotate(${t.rotation} 50 50)`}
+            transform={`translate(${hover.x * TILE} ${hover.y * TILE}) rotate(${ghost.rotation} 50 50)`}
+            opacity={0.7}
+            pointerEvents="none"
           >
-            <TileShape type={type} />
-            {meeples
-              .filter((m) => m.x === t.x && m.y === t.y)
-              .map((m) => {
-                const seg = type.segments[m.segment]
-                if (!seg) return null
-                const [x, y] = segmentAnchor(seg)
-                return (
-                  <circle
-                    key={m.segment}
-                    data-testid="meeple"
-                    cx={x}
-                    cy={y}
-                    r={9}
-                    fill={meepleColor(m.playerId)}
-                    stroke="#fff"
-                    strokeWidth={2}
-                  />
-                )
-              })}
-            {meepleTargets?.cell.x === t.x &&
-              meepleTargets.cell.y === t.y &&
-              meepleTargets.segments.map((s) => {
-                const seg = type.segments[s]
-                if (!seg) return null
-                const [x, y] = segmentAnchor(seg)
-                const choose = () => onSegmentClick(s)
-                return (
-                  <circle
-                    key={`target${s}`}
-                    cx={x}
-                    cy={y}
-                    r={9}
-                    fill={meepleColorOfYou}
-                    fillOpacity={0.35}
-                    stroke={meepleColorOfYou}
-                    strokeWidth={2}
-                    strokeDasharray="3 2"
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Поставити міпла: ${ROLE[seg.type]}`}
-                    style={{ cursor: 'pointer' }}
-                    onPointerDown={(e) => {
-                      e.stopPropagation() // клік по маркеру не запускає перетягування поля
-                      choose()
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') choose()
-                    }}
-                  />
-                )
-              })}
+            <TileShape type={ghost.type} />
           </g>
-        )
-      })}
-      {highlighted.map((c) => (
-        <rect
-          key={`h${c.x},${c.y}`}
-          data-testid="legal-cell"
-          data-x={c.x}
-          data-y={c.y}
-          x={c.x * TILE + 3}
-          y={c.y * TILE + 3}
-          width={TILE - 6}
-          height={TILE - 6}
-          fill="rgba(255, 235, 59, 0.35)"
-          stroke="#f9a825"
-          strokeWidth={4}
-        />
-      ))}
-      {ghost && hover && isHighlighted(hover) && (
-        <g
-          transform={`translate(${hover.x * TILE} ${hover.y * TILE}) rotate(${ghost.rotation} 50 50)`}
-          opacity={0.7}
-          pointerEvents="none"
-        >
-          <TileShape type={ghost.type} />
-        </g>
-      )}
-    </svg>
+        )}
+      </svg>
+      <button type="button" className="to-center" onClick={() => setCenter(START_CENTER)}>
+        До центру
+      </button>
+    </div>
   )
 }

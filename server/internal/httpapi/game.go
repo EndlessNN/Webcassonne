@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"slices"
 
@@ -27,6 +28,7 @@ type gameView struct {
 	LegalMeepleSegments []int            `json:"legalMeepleSegments"`
 	Tiles               []placedTileView `json:"tiles"`
 	Meeples             []meepleView     `json:"meeples"`
+	LastTurnScores      []scoreAwardView `json:"lastTurnScores"`
 	FinalScores         []finalScoreView `json:"finalScores"`
 }
 
@@ -54,6 +56,13 @@ type meepleView struct {
 	Segment  int    `json:"segment"`
 }
 
+// scoreAwardView — нарахування останнього ходу (US-20) без turnNumber і final (docs/api.md §3).
+type scoreAwardView struct {
+	PlayerID string            `json:"playerId"`
+	Category model.FeatureType `json:"category"`
+	Points   int               `json:"points"`
+}
+
 type finalScoreView struct {
 	PlayerID  string `json:"playerId"`
 	Road      int    `json:"road"`
@@ -79,6 +88,7 @@ func toGameView(snap room.Snapshot) *gameView {
 		LegalMeepleSegments: snap.LegalMeepleSegments,
 		Tiles:               make([]placedTileView, 0, len(g.Tiles)),
 		Meeples:             make([]meepleView, 0, len(g.Meeples)),
+		LastTurnScores:      make([]scoreAwardView, 0, len(snap.LastTurnScores)),
 	}
 	if g.CurrentTile != "" && snap.Status != model.RoomAbandoned {
 		v.CurrentTile = &tileRef{TileTypeID: g.CurrentTile}
@@ -89,12 +99,15 @@ func toGameView(snap room.Snapshot) *gameView {
 	for _, p := range snap.LegalPlacements {
 		v.LegalPlacements = append(v.LegalPlacements, placementView{X: p.Pos.X, Y: p.Pos.Y, Rotations: p.Rotations})
 	}
-	for _, t := range g.Tiles {
+	// US-15: порядок кладіння — за номером ходу (у кожного тайла свій, стартовий — 0), останній елемент —
+	// покладений останнім (docs/api.md «game.tiles»); від обходу map не залежить.
+	placed := slices.SortedFunc(maps.Values(g.Tiles), func(a, b model.PlacedTile) int { return cmp.Compare(a.TurnNumber, b.TurnNumber) })
+	for _, t := range placed {
 		v.Tiles = append(v.Tiles, placedTileView{X: t.Pos.X, Y: t.Pos.Y, TileTypeID: t.TileTypeID, Rotation: t.Rotation})
 	}
-	slices.SortFunc(v.Tiles, func(a, b placedTileView) int { // порядок не залежить від обходу map
-		return cmp.Or(cmp.Compare(a.Y, b.Y), cmp.Compare(a.X, b.X))
-	})
+	for _, e := range snap.LastTurnScores {
+		v.LastTurnScores = append(v.LastTurnScores, scoreAwardView{PlayerID: e.PlayerID, Category: e.Category, Points: e.Points})
+	}
 	for _, m := range g.Meeples {
 		v.Meeples = append(v.Meeples, meepleView{PlayerID: m.OwnerID, X: m.Pos.X, Y: m.Pos.Y, Segment: m.Segment})
 	}
