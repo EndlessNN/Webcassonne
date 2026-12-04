@@ -10,7 +10,7 @@
 | Стан кімнати й ходу: старт, черга, фази, помилки, `ABANDONED`, `FINISHED` | Автотести `room` | Тут поєднуються гравці й `game`; порядок перевірок з `api.md` §1 |
 | Контракт REST і WebSocket: статуси, коди й тексти помилок, поля `room_state` | Автотести `httpapi` | Клієнт довіряє лише серверу; розбіжність з `api.md` ламає UI |
 | Чисті функції клієнта: `nextRotation`, `highlightedCells`, `tileShapes` | Vitest у `web/src/game` | Логіку US-10, US-11 видно без браузера |
-| Екрани у двох вікнах браузера: лобі, валідація, буфер обміну (і запасне поле), обертання й клавіша R, помилки розміщення, перетягування поля, синхронізація, кінець партії, «Партію перервано», помилки входу | E2E на Playwright у `web/e2e` ([ADR-0009](adr/0009-e2e-browser-tests.md)), у CI — job `e2e` | Зв'язка React ↔ WebSocket ↔ сервер, якої не бачать юніт-тести; повна партія — у демо-кімнаті з короткою стопкою |
+| Екрани у двох вікнах браузера: лобі, валідація, буфер обміну (і запасне поле), обертання й клавіша R, помилки розміщення, перетягування поля, синхронізація, кінець партії з банером переможця, «Партію перервано», «Нова кімната», рамка останнього тайла, «До центру», заголовок вкладки, помилки входу | E2E на Playwright у `web/e2e` ([ADR-0009](adr/0009-e2e-browser-tests.md)), у CI — job `e2e` | Зв'язка React ↔ WebSocket ↔ сервер, якої не бачать юніт-тести; повна партія — у демо-кімнаті з короткою стопкою |
 | Вигляд поля й тайлів (мури, щити, кольори), випадкові ситуації колоди, два реальні комп'ютери, Windows/macOS | Ручний залишок ([testing-report.md §2.2](testing-report.md#22-лишається-вручну)) | Залежить від очей, колоди або середовища; E2E перевіряє написи й стан, а не малюнок |
 | Відновлення після відключення, мобільна верстка, навантаження | Не перевіряємо | Поза MVP (requirements.md §2) |
 
@@ -82,9 +82,23 @@
 | `npm test` (з кореня) | Go-тести + Vitest, ненульовий код при будь-якому падінні |
 | `npm run test:go` / `go -C server test ./...` | Лише Go |
 | `npm run test:web` / `npm --prefix web test` | Лише Vitest |
-| `npm run test:e2e` | E2E у браузері (не входить у `npm test`). Перший раз — `npx --prefix web playwright install chromium`; на NixOS — `E2E_CHROMIUM_PATH` (ADR-0009). Прогін ≈ 15 с, 8 тестів. У CI — job `e2e` у `.github/workflows/ci.yml` |
+| `npm run test:e2e` | E2E у браузері (не входить у `npm test`). Перший раз — `npx --prefix web playwright install chromium`; на NixOS — `E2E_CHROMIUM_PATH` (ADR-0009). Прогін ≈ 19 с, 10 тестів. У CI — job `e2e` у `.github/workflows/ci.yml` |
 | `go -C server test -race ./...` | Гонки даних. Linux/macOS; на Windows без gcc — без `-race` (prompts/5.2). Незалежність знімка від стану кімнати `-race` сам не ловить (мутація без `cloneGame` проходила) — її перевіряє `TestUS15_SnapshotIsIndependentCopy` |
 | `go -C server test -cover ./...` | Орієнтир, не ціль. Зараз (після аудиту 6.3): `game` 77.8 %, `room` 86.1 %, `httpapi` 90.5 % |
+
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` запускає на кожен push і pull request у `main` ті самі команди, що й таблиця вище (AGENTS.md §5). Версія Go — з `server/go.mod`, Node — з `engines` у `web/package.json`; секретів немає, `permissions: contents: read`.
+
+| Job | ОС | Що перевіряє |
+|---|---|---|
+| `go` | ubuntu-latest | `go -C server vet ./...`, `gofmt -l server` (непорожній вивід — падіння), `go -C server test -race ./...` |
+| `go-windows` | windows-latest | `go -C server test ./...` без `-race` (на Windows без gcc): проєкт збирається й проходить тести не лише на Linux |
+| `web` | ubuntu-latest | `npm --prefix web ci`, `lint`, Vitest, `build` (з `tsc`) |
+| `smoke` | ubuntu-latest, після `go` і `web` | Кроки README з чистого клону: `cp .env.example .env`, `npm run setup`, `npm start` у фоні; чекає `/api/health` до 60 с, перевіряє, що `/` віддає `index.html`, а `GET /api/rooms/PLAY22` — демо-кімнату в `LOBBY` |
+| `e2e` | ubuntu-latest, після `web` | `npx --prefix web playwright install --with-deps chromium`, `npm run test:e2e` (сервер на :8091 піднімає Playwright); при падінні — артефакт `playwright-report` |
+
+Бейдж статусу — перший рядок README під назвою. Локально workflow не запускається: справжня перевірка — запуск на GitHub.
 
 ## 7. Контроль якості тестів: «зламай код навмисно»
 

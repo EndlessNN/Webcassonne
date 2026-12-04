@@ -102,7 +102,7 @@ go -C server test -cover ./...      # покриття — орієнтир
 npm run test:e2e                    # E2E у браузері (Playwright, Chromium); не входить у npm test
                                     # перший раз: npx --prefix web playwright install chromium
                                     # NixOS: E2E_CHROMIUM_PATH=<шлях до chromium з nixpkgs> (ADR-0009)
-                                    # у CI: job e2e у .github/workflows/ci.yml
+                                    # у CI (.github/workflows/ci.yml): jobs go, go-windows, web, smoke, e2e
 
 # Перевірки
 go -C server vet ./...

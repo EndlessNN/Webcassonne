@@ -1,4 +1,6 @@
-# CI Webcassonne. Зараз — E2E у браузері (ADR-0009); jobs go, go-windows, web і smoke додає prompts/7.1, промпт 3.
+# CI Webcassonne: ті самі команди, що в AGENTS.md §5 і README, на кожен push і pull request у main.
+# go — vet, gofmt, тести з -race; go-windows — тести на Windows (без -race: немає gcc); web — lint, Vitest, build;
+# smoke — запуск за README з чистого клону; e2e — два гравці в браузері (ADR-0009).
 name: CI
 
 on:
@@ -11,8 +13,132 @@ permissions:
   contents: read
 
 jobs:
+  go:
+    name: Go (vet, gofmt, test -race)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: go vet
+        run: go -C server vet ./...
+
+      - name: gofmt
+        run: |
+          unformatted="$(gofmt -l server)"
+          if [ -n "$unformatted" ]; then
+            echo "Файли не відформатовано (gofmt -l server):"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go test -race
+        run: go -C server test -race ./...
+
+  go-windows:
+    name: Go на Windows (test без -race)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - name: go test
+        run: go -C server test ./...
+
+  web:
+    name: Web (lint, Vitest, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/package.json # engines.node
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: npm ci
+        run: npm --prefix web ci
+
+      - name: lint
+        run: npm --prefix web run lint
+
+      - name: Vitest
+        run: npm --prefix web test
+
+      - name: build
+        run: npm --prefix web run build
+
+  smoke:
+    name: Smoke (запуск за README)
+    needs: [go, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/package.json
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Кроки README «Запуск локально» дослівно.
+      - name: cp .env.example .env
+        run: cp .env.example .env
+
+      - name: npm run setup
+        run: npm run setup
+
+      - name: npm start (у фоні)
+        run: |
+          npm start > server.log 2>&1 &
+          echo "Сервер запущено, лог — server.log"
+
+      - name: Дочекатися /api/health
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -sf http://localhost:8090/api/health; then echo; exit 0; fi
+            sleep 1
+          done
+          echo "Сервер не відповів за 60 с"
+          cat server.log
+          exit 1
+
+      - name: Перевірити UI і демо-кімнату
+        run: |
+          curl -sf http://localhost:8090/ | grep -q '<div id="root"></div>' || { echo "/ не віддає index.html"; exit 1; }
+          # .env.example: DEMO_ROOM=1 → кімната PLAY22 у LOBBY (docs/api.md, «Демо-кімната»).
+          preview="$(curl -sf http://localhost:8090/api/rooms/PLAY22)"
+          echo "$preview"
+          if ! echo "$preview" | grep -q '"code":"PLAY22"' || ! echo "$preview" | grep -q '"status":"LOBBY"'; then
+            echo "Демо-кімнати PLAY22 немає"
+            exit 1
+          fi
+
+      - name: Лог сервера
+        if: always()
+        run: cat server.log
+
   e2e:
     name: E2E (Playwright, Chromium)
+    needs: [web]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -25,7 +151,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '24' # у межах engines з web/package.json
+          node-version-file: web/package.json
           cache: npm
           cache-dependency-path: web/package-lock.json
 

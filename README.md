@@ -1,5 +1,7 @@
 # Webcassonne
 
+[![CI](https://github.com/EndlessNN/Webcassonne/actions/workflows/ci.yml/badge.svg)](https://github.com/EndlessNN/Webcassonne/actions/workflows/ci.yml)
+
 Онлайн-партія в базову настільну гру «Carcassonne» для компанії друзів у браузері: кімната за посиланням, спільне поле і автоматичний підрахунок очок до фінальної таблиці.
 
 ## Про проєкт
@@ -129,6 +131,7 @@ npm --prefix web run lint && npm --prefix web run build
 ├── web/                       клієнт React + TypeScript + Vite; поле — SVG
 ├── docs/                      документація (нижче)
 ├── openspec/                  зміни OpenSpec: план і специфікації US-13, US-18–US-23
+├── .github/workflows/ci.yml   CI: Go (Linux і Windows), web, smoke-запуск за README, E2E
 ├── prompts/                   промпти курсу за практиками
 ├── .env.example               шаблон змінних оточення
 └── AGENTS.md                  правила для ШІ-асистентів
