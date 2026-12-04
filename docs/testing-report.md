@@ -1,8 +1,8 @@
 # Звіт з тестування
 
-> Інкремент: лобі (US-01–US-04) і хід без міплів (US-05–US-12, US-14–US-16), плюс shortcut-и US-13 (`place_meeple` відхиляється) і US-21 (кінець стопки → `FINISHED` з нулями). Стратегія — [testing-strategy.md](testing-strategy.md), стек — [ADR-0006](adr/0006-testing-stack.md), процес — [prompts/6.2](../prompts/6.2_test_generation.md), [6.3](../prompts/6.3_qa_audit_and_debugging.md).
+> Фінальна версія: усі історії MVP US-01–US-16 і US-18–US-23 (US-17 відкладено), полірування екрана партії (зміна `polish-final-ui`). Стратегія — [testing-strategy.md](testing-strategy.md), стек — [ADR-0006](adr/0006-testing-stack.md), E2E — [ADR-0009](adr/0009-e2e-browser-tests.md), процес — [prompts/6.2](../prompts/6.2_test_generation.md), [6.3](../prompts/6.3_qa_audit_and_debugging.md), [7.1](../prompts/7.1_final_polish.md).
 
-**Прогін на гілці `practice-6`:** `npm test` — 41 Go-тест (102 підтести) і 29 Vitest-тестів, усі зелені. `go test -race` — гонок немає; `go vet` і `gofmt -l` — чисто. Покриття: `game` 77.8 %, `room` 86.1 %, `httpapi` 90.5 % (до аудиту 6.3 — 75.4 / 76.1 / 80.4 %).
+**Прогін на гілці `feature/final-polish` (2026-12-04):** `npm test` — 71 Go-тест (211 підтестів: `game` 21, `room` 30, `httpapi` 17, `cmd/server` 3) і 47 Vitest-тестів у 5 файлах, усі зелені. `npm run test:e2e` — 10 E2E-тестів у Chromium за 18.8 с, усі зелені. `go test -race ./...` — гонок немає; `go vet` і `gofmt -l` — чисто. Покриття (`go test -cover`): `game` 91.0 %, `room` 92.4 %, `httpapi` 91.2 %, `cmd/server` 52.2 % (`model` і `store` без тестів; після аудиту 6.3 було 77.8 / 86.1 / 90.5 %). CI — [ci.yml](../.github/workflows/ci.yml); результат запуску на GitHub — у PR.
 
 ## 1. Покриті історії та сценарії
 
@@ -23,19 +23,26 @@
 | US-10 | Поворот на 90° · Повний оберт | `rotation.test.ts` `nextRotation › *` | web |
 | US-11 | Підсвітка · Оновлення після обертання · Чужий хід | `placement_test.go` `TestUS11_LegalPlacements`; `highlight.test.ts` `highlightedCells › *` | game, web |
 | US-12 | Допустима позиція · Недопустима позиція · Клітинка без сусідів | `placement_test.go` `TestUS12_PlaceTile/*`, `TestUS12_PlaceTileTwoNeighbors`, `TestUS12_PlaceTileRejected`; `room/game_test.go` `TestUS12_PlaceTile`; `TestSocket_US07_US12_GameErrors` | game, room, httpapi |
-| US-13 | Усі 6 сценаріїв (зміна `add-meeple-placement`) | `TestUS13_FeatureOf`, `TestUS13_LegalMeepleSegments`, `TestUS13_PlaceMeeple`, `TestUS13_PlaceMeepleRejected`, `TestSocket_US07_US12_GameErrors`, `TestSocket_US15_US21_FullGame`, `meeple.test.ts` | game, room, httpapi, web |
+| US-13 | Усі 6 сценаріїв (spec `meeple-placement`) | `TestUS13_FeatureOf`, `TestUS13_LegalMeepleSegments`, `TestUS13_PlaceMeeple`, `TestUS13_PlaceMeepleRejected` (game, room), `TestSocket_US07_US12_GameErrors`, `TestSocket_US15_US21_FullGame`, `meeple.test.ts`; маркери в браузері — `full-game.spec.ts` | game, room, httpapi, web, e2e |
 | US-14 | Пропуск | `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` | room, httpapi |
-| US-15 | Хід видно всім · Однаковий стан після 10 ходів | `TestSocket_US15_US21_FullGame` (71 хід, знімки обох гравців однакові), `TestSocket_US07_US12_GameErrors`, `TestUS15_SnapshotIsIndependentCopy` | room, httpapi |
-| US-16 | Зменшення після ходу (стопка) | `TestUS09_DrawTile/отримання…`, `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` | game, room, httpapi |
-| US-21 | Останній тайл скинуто (shortcut) | `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | game, room, httpapi |
-| — | `ABANDONED` (`api.md` §3) | `TestAbandoned_DisconnectDuringGame`, `TestUS04_LeaveGrace`, `TestSocket_Abandoned` | room, httpapi |
+| US-15 | Хід видно всім · Однаковий стан після 10 ходів | `TestSocket_US15_US21_FullGame` (71 хід, знімки обох гравців однакові), `TestSocket_US07_US12_GameErrors`, `TestUS15_SnapshotIsIndependentCopy`; `full-game.spec.ts` (однакові табло й міпли у двох вікнах після кожного ходу) | room, httpapi, e2e |
+| US-15 | Останній покладений тайл (spec `game-screen`) | `view_test.go` `TestUS15_TilesInTurnOrder`; `screen.test.ts` `lastTile › *`; `polish.spec.ts` (рамка в обох вікнах) | httpapi, web, e2e |
+| US-16 | Зменшення після ходу · Повернення міпла | `TestUS09_DrawTile/отримання…`, `TestUS14_SkipMeeple`, `TestUS18_US19_ScoreCompleted/більшість_міплів…`, `TestUS18_US20_ScoreThroughService`, `TestSocket_US15_US21_FullGame`; `turn.spec.ts`, `full-game.spec.ts` | game, room, httpapi, e2e |
+| US-18 | Завершена дорога · Місто зі щитом · Місто з двох тайлів · Монастир · Замкнене кільце | `feature_test.go` `TestUS18_FeatureCompleteAndSize/*`, `TestUS18_MonasteryComplete`; `scoring_test.go` `TestUS18_US19_ScoreCompleted/*` (Олег 3, Ірина 10, Андрій 4, Андрій 9); `TestUS18_US20_ScoreThroughService` | game, room |
+| US-19 | Нічия за більшість · Більшість міплів · Без міплів · Об'єднання міст | `TestUS18_US19_ScoreCompleted/{нічия_за_більшість…,більшість_міплів…,завершений_об'єкт_без_міплів…,об'єднання_двох_зайнятих_міст…,об'єднання_дає_більшість…}` | game |
+| US-20 | Оновлення рахунку · Рахунок на старті | `score_test.go` `TestUS20_Score`; `TestUS18_US20_ScoreThroughService`, `TestUS20_ScoreAtStart`; `full-game.spec.ts` (табло однакове у двох вікнах) | game, room, e2e |
+| US-20 | Підказка про очки (spec `game-screen`, `feature-scoring`) | `TestUS20_LastTurnScores`, `TestUS20_LastTurnScoresFinished` (room); `TestUS20_LastTurnScoresView/*` (httpapi); `screen.test.ts` `scoreHintLines › *`; показ у браузері — вручну (§2.3, крок 37) | room, httpapi, web |
+| US-21 | Незавершені дорога, місто, монастир · Останній тайл скинуто | `final_test.go` `TestUS21_FinalIncompleteFeatures/*` (Олег 4, Ірина 4, Андрій 6); `TestUS21_EndOfDeck/*` (game, room); `TestSocket_US15_US21_FullGame` | game, room, httpapi |
+| US-22 | Поле з двома містами · Нічия · Більшість · Місто з двома полями · Поле без завершених міст · Місто з двох боків | `TestUS22_FinalFields/*` (Олег 6; по 3; Ірина 9; по 3; Андрій 0; Олег 3, а не 6) | game |
+| US-23 | Перемога одного гравця · Нічия · Розбивка сходиться | `score_test.go` `TestUS23_FinalTable/*` (78/65/59; 70/70/60), `TestFinalScores`; `screen.test.ts` `winnerNames і winnerBanner › *`; `full-game.spec.ts` (сортування, 🏆, розбивка = «Разом» = «Очки»), `polish.spec.ts` (банер «Переможець: …», «Нова кімната») | game, web, e2e |
+| US-07, US-08 | Заголовок вкладки · «До центру» (spec `game-screen`) | `screen.test.ts` `tabTitle › *`; `polish.spec.ts` | web, e2e |
+| — | `ABANDONED` (`api.md` §3) | `TestAbandoned_DisconnectDuringGame`, `TestUS04_LeaveGrace`, `TestSocket_Abandoned`; `edge.spec.ts`, `polish.spec.ts` («Партію перервано», «Нова кімната») | room, httpapi, e2e |
+| — | Демо-кімната (ADR-0008) | `TestDemoRoom`, `TestDemoRoom_LifecycleEdges`, `TestNoDemoRoom`, `TestDemoRoom_OldPlayerDisconnectAfterRenew`, `TestCreateDemo_DeckSizeBounds`, `TestDemoConfig` | room, cmd/server |
 | — | Формат повідомлень і коди помилок (`api.md` §1) | `TestSocket_MessageFormat`, `TestUS12_PlaceTileRejected`, `TestCreateAndJoin_StatusCodes` | game, httpapi |
 
-**Лише вручну** (номери кроків з §2): форма і повідомлення біля поля US-01 (1–3); US-02 копіювання і запасне поле (5, 6); сторінка запрошення US-03 (7, 10, 12, 14); час появи й зникнення в лобі US-04 (8, 9, 11); кнопка, підказка і напис US-05 (4, 8); вигляд поля, мурів і щитів US-06 (13, 15); написи «Ваш хід» / «Хід: …» US-07 (13, 22); панорамування US-08 (24); повідомлення про скидання US-09 (23 — не трапилось); кнопка і клавіша R US-10 (17, 18); вигляд підсвітки US-11 (16, 17); клік і підказки US-12 (19–21); кнопка «Без міпла» US-14 (22); «≤ 2 с» у двох вікнах US-15 (21–23); лічильники US-16 (13, 22); «Партію перервано» (25).
+**Лише вручну** (§2.2, чекліст §2.3): вигляд тайлів, мурів, щитів, міплів і рамки останнього тайла; світла й темна теми; favicon; підказка про очки в браузері (випадкова колода); повідомлення про скидання тайла (US-09); маркери для монастиря й поля та 0 вільних міплів (US-13); оновлення сторінки під час партії; два комп'ютери в мережі, Windows і macOS у браузері. Автоматично Windows перевіряє лише Go-тести (CI, job `go-windows`).
 
-**US-18–US-20 (зміна `score-completed-features`):** автотести `TestUS18_*`, `TestUS18_US19_ScoreCompleted`, `TestUS20_*`, `TestFinalScores`; у браузері — `web/e2e/full-game.spec.ts`. Ручна перевірка очок у двох вікнах не проводилась: задачу 4.1 закрито рішенням команди 2026-12-04 як покриту автотестами (так само US-13 — 5.1 і US-21–US-23 — 4.2); зміни заархівовано в `openspec/changes/archive/`, поточна поведінка — `openspec/specs/`.
-
-**Не покрито:** US-16 «Повернення міпла» вручну (автотестами — `TestUS18_US19_ScoreCompleted`); екран «Партію завершено» — лише сервер (`TestSocket_US15_US21_FullGame`), вручну потрібно 71 хід.
+**Не покрито:** результати ручного чекліста 7.1 (§2.3, кроки 31–44) — їх заповнює команда; до проходу ці кроки не перевірені руками. Ручні задачі `add-meeple-placement` 5.1, `score-completed-features` 4.1 і `final-scoring` 4.2 закрито рішенням команди 2026-12-04 як покриті автотестами.
 
 ## 2. Перевірка інтерфейсу: E2E і ручний залишок
 
