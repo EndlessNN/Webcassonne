@@ -2,7 +2,7 @@
 // US-05, US-07, US-09, US-11…US-16, US-20, US-21…US-23. Очок не обчислюємо: колода випадкова, числа перевіряють
 // Go-тести; тут — інваріанти, які мають виконуватися за будь-якої колоди.
 import { expect, test, type Page } from '@playwright/test'
-import { closePlayerPages, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
+import { clickOnBoard, closePlayerPages, expectNoTurnActions, joinByLink, newPlayerPage } from './helpers.ts'
 
 test.afterEach(closePlayerPages)
 
@@ -59,7 +59,7 @@ test('партія в демо-кімнаті до фінальної табли
     for (let r = 0; r < 4 && (await cells.count()) === 0; r++) {
       await active.getByRole('button', { name: 'Повернути' }).click()
     }
-    await cells.first().click()
+    await clickOnBoard(active, cells.first())
 
     // US-12, US-15: тайл з'являється в обох вікнах.
     tiles++
@@ -67,7 +67,7 @@ test('партія в демо-кімнаті до фінальної табли
 
     // US-13 / US-14: міпл на перший доступний об'єкт, інакше «Без міпла».
     const markers = active.getByRole('button', { name: /^Поставити міпла/ })
-    if ((await markers.count()) > 0) await markers.first().click()
+    if ((await markers.count()) > 0) await clickOnBoard(active, markers.first())
     else await active.getByRole('button', { name: 'Без міпла' }).click()
 
     await turnSettled(active, false)

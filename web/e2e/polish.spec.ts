@@ -2,7 +2,7 @@
 // «До центру» (US-08), заголовок вкладки (US-07), підказка про очки (US-20), банер переможця і «Нова кімната» (US-23),
 // банер перерваної партії. Написи — дослівно з web/src/pages і web/src/game/screen.ts.
 import { expect, test, type Page } from '@playwright/test'
-import { closePlayerPages, createRoom, joinByLink, newPlayerPage } from './helpers.ts'
+import { clickOnBoard, closePlayerPages, createRoom, joinByLink, newPlayerPage } from './helpers.ts'
 
 test.afterEach(closePlayerPages)
 
@@ -78,7 +78,7 @@ test('демо-партія: останній тайл, «До центру», �
     }
     const target = cells.first()
     const [x, y] = [await target.getAttribute('data-x'), await target.getAttribute('data-y')]
-    await target.click()
+    await clickOnBoard(active, target)
 
     // US-15: рамка — навколо щойно покладеного тайла в обох вікнах.
     tiles++
@@ -91,7 +91,7 @@ test('демо-партія: останній тайл, «До центру», �
     }
 
     const markers = active.getByRole('button', { name: /^Поставити міпла/ })
-    if ((await markers.count()) > 0) await markers.first().click()
+    if ((await markers.count()) > 0) await clickOnBoard(active, markers.first())
     else await active.getByRole('button', { name: 'Без міпла' }).click()
     await turnSettled(active, false)
     await turnSettled(passive, true)
