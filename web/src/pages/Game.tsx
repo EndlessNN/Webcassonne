@@ -129,11 +129,13 @@ export default function Game({ room, game, send, error }: Props) {
         )}
 
         {room.status === 'FINISHED' && (
-          <section className="banner" role="status">
-            <p className="banner-title">Партію завершено</p>
-            {game.finalScores && (
-              <p className="banner-winner">{winnerBanner(winnerNames(game.finalScores, room.players))}</p>
-            )}
+          <>
+            <section className="banner" role="status">
+              <p className="banner-title">Партію завершено</p>
+              {game.finalScores && (
+                <p className="banner-winner">{winnerBanner(winnerNames(game.finalScores, room.players))}</p>
+              )}
+            </section>
             {game.finalScores && (
               <table className="players final">
                 <thead>
@@ -163,10 +165,10 @@ export default function Game({ room, game, send, error }: Props) {
                 </tbody>
               </table>
             )}
-            <a className="button" href="/">
+            <a className="button new-room" href="/">
               Нова кімната
             </a>
-          </section>
+          </>
         )}
 
         {showHint && (
