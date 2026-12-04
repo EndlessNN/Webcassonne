@@ -111,7 +111,7 @@ export default function Game({ room, game, send, error }: Props) {
         {playing && currentType && game.phase === 'PLACE_TILE' && (
           <section>
             <h3>Поточний тайл</h3>
-            <svg className="current-tile" viewBox="0 0 100 100">
+            <svg className="current-tile" data-testid="current-tile" viewBox="0 0 100 100">
               <g transform={`rotate(${myTurn ? rotation : 0} 50 50)`}>
                 <TileShape type={currentType} />
               </g>

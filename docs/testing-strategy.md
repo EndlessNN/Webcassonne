@@ -1,16 +1,17 @@
 # Тестова стратегія Webcassonne
 
-> Стек тестів — [ADR-0006](adr/0006-testing-stack.md). Очікувані значення — з [requirements.md §4](requirements.md#4-критерії-приймання-acceptance-criteria), [api.md](api.md), [tiles.md](tiles.md). Промпт: [prompts/6.1](../prompts/6.1_testing_strategy.md).
+> Стек тестів — [ADR-0006](adr/0006-testing-stack.md), E2E — [ADR-0009](adr/0009-e2e-browser-tests.md). Очікувані значення — з [requirements.md §4](requirements.md#4-критерії-приймання-acceptance-criteria), [api.md](api.md), [tiles.md](tiles.md). Промпт: [prompts/6.1](../prompts/6.1_testing_strategy.md).
 
 ## 1. Межі
 
 | Що | Як перевіряємо | Чому |
 |---|---|---|
-| Правила гри: стикування, допустимі позиції, скидання тайла, стопка | Автотести `game` | Найризикованіша логіка (README, принцип 1); чисті функції без мережі |
+| Правила гри: стикування, допустимі позиції, скидання тайла, стопка | Автотести `game` | Найризикованіша логіка ([discovery.md](discovery.md), принцип 1); чисті функції без мережі |
 | Стан кімнати й ходу: старт, черга, фази, помилки, `ABANDONED`, `FINISHED` | Автотести `room` | Тут поєднуються гравці й `game`; порядок перевірок з `api.md` §1 |
 | Контракт REST і WebSocket: статуси, коди й тексти помилок, поля `room_state` | Автотести `httpapi` | Клієнт довіряє лише серверу; розбіжність з `api.md` ламає UI |
 | Чисті функції клієнта: `nextRotation`, `highlightedCells`, `tileShapes` | Vitest у `web/src/game` | Логіку US-10, US-11 видно без браузера |
-| Вигляд поля й тайлів (мури, щити), панорамування мишею, буфер обміну, клавіша R, два реальні вікна браузера | Ручний smoke-чекліст ([testing-report.md](testing-report.md)) | Залежить від браузера й очей; E2E не робимо (ADR-0006) |
+| Екрани у двох вікнах браузера: лобі, валідація, буфер обміну (і запасне поле), обертання й клавіша R, помилки розміщення, перетягування поля, синхронізація, кінець партії, «Партію перервано», помилки входу | E2E на Playwright у `web/e2e` ([ADR-0009](adr/0009-e2e-browser-tests.md)), у CI — job `e2e` | Зв'язка React ↔ WebSocket ↔ сервер, якої не бачать юніт-тести; повна партія — у демо-кімнаті з короткою стопкою |
+| Вигляд поля й тайлів (мури, щити, кольори), випадкові ситуації колоди, два реальні комп'ютери, Windows/macOS | Ручний залишок ([testing-report.md §2.2](testing-report.md#22-лишається-вручну)) | Залежить від очей, колоди або середовища; E2E перевіряє написи й стан, а не малюнок |
 | Відновлення після відключення, мобільна верстка, навантаження | Не перевіряємо | Поза MVP (requirements.md §2) |
 
 ## 2. Рівні й інструменти
@@ -21,6 +22,7 @@
 | Сервісний | `server/internal/room` | `StartGame`, `PlaceTile`, `SkipMeeple`, `PlaceMeeple`, `Disconnect`, знімок (`Snapshot`) | `testing`, справжні `store.Memory` і `game` |
 | Інтеграційний | `server/internal/httpapi` | REST і WS через справжній сервер: розбір повідомлень, `error` лише автору, `room_state` усім, `GET /api/tiles` | `net/http/httptest`, `github.com/coder/websocket` |
 | Модульний (клієнт) | `web/src/game` | Обертання, підсвітка, геометрія тайла | Vitest, середовище `node` |
+| Наскрізний (E2E) | `web/e2e` | Гравці в окремих контекстах браузера: `lobby.spec.ts` (US-01–US-05, валідація, запасне поле копіювання, 5 гравців і шостий, неіснуюча кімната), `turn.spec.ts` (перший хід: старт, обертання, помилки розміщення, «Без міпла», перетягування), `full-game.spec.ts` (партія в демо-кімнаті до фінальної таблиці, інваріанти без конкретних очок), `edge.spec.ts` (зайнятий нікнейм, почата партія, `ABANDONED`). Відповідність крокам колишнього ручного чекліста — [testing-report.md §2.1](testing-report.md#21-кроки-чекліста--e2e) | Playwright, Chromium; сервер піднімає `webServer` на порту 8091 з `DEMO_ROOM=1`, `DEMO_DECK_SIZE=6` |
 
 **Правило:** логіку правил тестуємо в `game`, а не через WebSocket. `httpapi` перевіряє лише контракт і доставку (по одному сценарію на код помилки, а не всі варіанти стикування).
 
@@ -46,7 +48,8 @@
 | US-14 | room, httpapi | `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` | Кнопка «Без міпла» |
 | US-15 | room, httpapi | `TestSocket_US15_US21_FullGame` (однаковий знімок у обох гравців 71 хід), `TestUS15_SnapshotIsIndependentCopy` | ≤ 2 с у двох вікнах |
 | US-16 | game, room, httpapi | `TestUS09_DrawTile` (50 → 49), `TestUS14_SkipMeeple`, `TestSocket_US15_US21_FullGame` (`deckCount`, `meeplesInSupply`) | Лічильники на екрані |
-| US-21 (shortcut), `FINISHED` | game, room, httpapi | `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | Екран «Партію завершено» (71 хід — не проходимо) |
+| US-21, US-22, US-23, `FINISHED` | game, room, httpapi | `TestUS21_FinalIncompleteFeatures`, `TestUS22_FinalFields`, `TestUS23_FinalTable` (game — тест першим), `TestUS21_EndOfDeck` (game, room), `TestSocket_US15_US21_FullGame` | «Партію завершено» і фінальна таблиця в демо-кімнаті з короткою стопкою |
+| Демо-кімната, `.env` (ADR-0008) | room, cmd/server | `TestDemoRoom`, `TestDemoRoom_LifecycleEdges`, `TestNoDemoRoom`, `TestNew_DeckSize` (game), `TestDemoConfig`, `TestParseEnv`, `TestLoadEnvFile` | Прогін з чистого клону за README |
 | `ABANDONED` | room, httpapi | `TestAbandoned_DisconnectDuringGame`, `TestUS04_LeaveGrace`, `TestSocket_Abandoned` | «Партію перервано» |
 | US-18, US-19 | game, room | `TestUS18_FeatureCompleteAndSize`, `TestUS18_MonasteryComplete`, `TestUS18_US19_ScoreCompleted` (усі 11 сценаріїв US-18 і 3 US-19; тест першим), `TestUS18_US20_ScoreThroughService` | Очки й повернення міпла в двох вікнах |
 | US-20 | game, room, httpapi | `TestUS20_Score`, `TestUS20_ScoreAtStart`, `TestUS20_ScoreInRoomView`, `TestSocket_US15_US21_FullGame` (рахунок не спадає, однаковий у обох) | Табло «Очки» |
@@ -79,6 +82,7 @@
 | `npm test` (з кореня) | Go-тести + Vitest, ненульовий код при будь-якому падінні |
 | `npm run test:go` / `go -C server test ./...` | Лише Go |
 | `npm run test:web` / `npm --prefix web test` | Лише Vitest |
+| `npm run test:e2e` | E2E у браузері (не входить у `npm test`). Перший раз — `npx --prefix web playwright install chromium`; на NixOS — `E2E_CHROMIUM_PATH` (ADR-0009). Прогін ≈ 15 с, 8 тестів. У CI — job `e2e` у `.github/workflows/ci.yml` |
 | `go -C server test -race ./...` | Гонки даних. Linux/macOS; на Windows без gcc — без `-race` (prompts/5.2). Незалежність знімка від стану кімнати `-race` сам не ловить (мутація без `cloneGame` проходила) — її перевіряє `TestUS15_SnapshotIsIndependentCopy` |
 | `go -C server test -cover ./...` | Орієнтир, не ціль. Зараз (після аудиту 6.3): `game` 77.8 %, `room` 86.1 %, `httpapi` 90.5 % |
 

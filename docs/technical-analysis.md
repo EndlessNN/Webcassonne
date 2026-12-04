@@ -1,6 +1,6 @@
 # Технічний аналіз вимог (Requirements Digest)
 
-> Вхід: [requirements.md](requirements.md) (US-01…US-23, без US-17) і рішення з [README](../README.md).
+> Вхід: [requirements.md](requirements.md) (US-01…US-23, без US-17) і рішення з [discovery.md](discovery.md).
 > Промпт: [prompts/4.1_requirements_digest.md](../prompts/4.1_requirements_digest.md).
 > Далі: [ADR](adr/), [модель даних](data-model.md), [API](api.md).
 

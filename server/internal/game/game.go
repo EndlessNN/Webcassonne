@@ -15,6 +15,8 @@ var (
 	ErrWrongPhase  = errors.New("дія не відповідає фазі ходу")
 	ErrNoPlayers   = errors.New("кількість гравців має бути додатною")
 
+	ErrDeckSize = errors.New("розмір стопки має бути від 0 до 71")
+
 	ErrNoMeeplesLeft = errors.New("у гравця немає вільних міплів")
 	ErrIllegalMeeple = errors.New("міпла не можна поставити на цей сегмент")
 )
@@ -40,13 +42,22 @@ func NewDeck(rng *rand.Rand) []string {
 
 // New — нова партія (US-05): стартовий тайл у (0, 0) з обертанням 0, перемішана стопка,
 // перший у черзі (місце 0) одразу тягне тайл (US-09). Порядок місць визначає room.
-func New(rng *rand.Rand) (*model.Game, error) {
+// deckSize — кількість тайлів у стопці без стартового: 0 — повна стопка з 71 тайла, 1…71 — перші deckSize тайлів
+// перемішаної повної стопки (коротка стопка демо-кімнати, ADR-0008).
+func New(rng *rand.Rand, deckSize int) (*model.Game, error) {
 	if err := validCatalog(); err != nil {
 		return nil, err
 	}
+	if deckSize < 0 || deckSize > TotalTiles-1 {
+		return nil, ErrDeckSize
+	}
+	deck := NewDeck(rng)
+	if deckSize > 0 {
+		deck = deck[:deckSize]
+	}
 	start := model.Position{X: 0, Y: 0}
 	g := &model.Game{
-		Deck:       NewDeck(rng),
+		Deck:       deck,
 		Phase:      model.PhasePlaceTile,
 		TurnNumber: 1,
 		Tiles:      map[model.Position]model.PlacedTile{start: {Pos: start, TileTypeID: StartTileID()}},
@@ -161,11 +172,12 @@ func PlaceMeeple(g *model.Game, seat, players int, playerID string, segment int)
 
 // endTurn — спільне завершення ходу для skip_meeple і place_meeple: підрахунок завершених об'єктів (US-18, US-19),
 // потім наступний гравець тягне тайл.
-// Якщо тайлів, які можна покласти, не лишилося, партія завершується (Finished), а місце, номер ходу
-// і фаза лишаються значеннями на момент завершення (docs/api.md).
+// Якщо тайлів, які можна покласти, не лишилося, партія завершується (Finished) фінальним підрахунком
+// (US-21, US-22), а місце, номер ходу і фаза лишаються значеннями на момент завершення (docs/api.md).
 func endTurn(g *model.Game, seat, players int) {
 	scoreCompleted(g)
 	if !draw(g) {
+		scoreFinal(g)
 		return
 	}
 	g.CurrentSeat = (seat + 1) % players

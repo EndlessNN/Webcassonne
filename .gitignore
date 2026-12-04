@@ -11,6 +11,7 @@ web/dist/
 # Env
 .env
 .env.*
+!.env.example
 
 # IDE / OS
 .idea/

@@ -120,7 +120,13 @@ export default function Board({
         const type = catalog.get(t.tileTypeId)
         if (!type) return null
         return (
-          <g key={`${t.x},${t.y}`} transform={`translate(${t.x * TILE} ${t.y * TILE}) rotate(${t.rotation} 50 50)`}>
+          <g
+            key={`${t.x},${t.y}`}
+            data-testid="placed-tile"
+            data-x={t.x}
+            data-y={t.y}
+            transform={`translate(${t.x * TILE} ${t.y * TILE}) rotate(${t.rotation} 50 50)`}
+          >
             <TileShape type={type} />
             {meeples
               .filter((m) => m.x === t.x && m.y === t.y)
@@ -128,7 +134,18 @@ export default function Board({
                 const seg = type.segments[m.segment]
                 if (!seg) return null
                 const [x, y] = segmentAnchor(seg)
-                return <circle key={m.segment} cx={x} cy={y} r={9} fill={meepleColor(m.playerId)} stroke="#fff" strokeWidth={2} />
+                return (
+                  <circle
+                    key={m.segment}
+                    data-testid="meeple"
+                    cx={x}
+                    cy={y}
+                    r={9}
+                    fill={meepleColor(m.playerId)}
+                    stroke="#fff"
+                    strokeWidth={2}
+                  />
+                )
               })}
             {meepleTargets?.cell.x === t.x &&
               meepleTargets.cell.y === t.y &&
@@ -168,6 +185,9 @@ export default function Board({
       {highlighted.map((c) => (
         <rect
           key={`h${c.x},${c.y}`}
+          data-testid="legal-cell"
+          data-x={c.x}
+          data-y={c.y}
           x={c.x * TILE + 3}
           y={c.y * TILE + 3}
           width={TILE - 6}

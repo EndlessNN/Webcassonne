@@ -279,11 +279,11 @@ func sameState(t *testing.T, a, b roomView) {
 	}
 }
 
-// US-13, US-15, US-18…US-21 через WebSocket: два гравці грають усю стопку (тайл на першу допустиму позицію, міпл
+// US-13, US-15, US-18…US-23 через WebSocket: два гравці грають усю стопку (тайл на першу допустиму позицію, міпл
 // на перший допустимий сегмент, інакше без міпла). Після кожної дії обидва отримують однаковий знімок; лічильник
 // стопки лише зменшується; запас = 7 − власні міпли на полі (міпли повертаються із завершених об'єктів); рахунок
-// не спадає. Якщо запас вичерпався, place_meeple дає NO_MEEPLES_LEFT лише автору. У кінці — FINISHED, а finalScores
-// збігаються з рахунком у табло (shortcut до US-21–US-23, api.md «Кінець стопки»).
+// не спадає. Якщо запас вичерпався, place_meeple дає NO_MEEPLES_LEFT лише автору. У кінці — FINISHED після фінального підрахунку:
+// міплів на полі немає, а finalScores збігаються з рахунком у табло (api.md «Кінець стопки»).
 func TestSocket_US15_US21_FullGame(t *testing.T) {
 	clients, ids, _ := gameLobby(t, "Ірина")
 	byID := map[string]*wsClient{ids[0]: clients[0], ids[1]: clients[1]}
@@ -346,10 +346,14 @@ func TestSocket_US15_US21_FullGame(t *testing.T) {
 	if g.CurrentTile != nil || g.LegalPlacements == nil || len(g.LegalPlacements) != 0 || len(g.FinalScores) != 2 {
 		t.Fatalf("currentTile = %+v, legalPlacements = %+v, finalScores = %+v", g.CurrentTile, g.LegalPlacements, g.FinalScores)
 	}
-	// finalScores = рахунок у табло; спадно за total; winner — лише лідери; поля ще не рахуються (US-22).
+	// Фінальний підрахунок знімає всіх міплів (spec final-scoring); запаси перевірив checkPlayers.
+	if len(g.Meeples) != 0 {
+		t.Fatalf("міпли на полі після FINISHED: %+v", g.Meeples)
+	}
+	// US-23: finalScores = рахунок у табло; розбивка разом із полями = total; спадно за total; winner — лише лідери.
 	best := g.FinalScores[0].Total
 	for i, f := range g.FinalScores {
-		if byID[f.PlayerID] == nil || f.Total != prevScore[f.PlayerID] || f.Road+f.City+f.Monastery != f.Total || f.Field != 0 ||
+		if byID[f.PlayerID] == nil || f.Total != prevScore[f.PlayerID] || f.Road+f.City+f.Monastery+f.Field != f.Total ||
 			f.Winner != (f.Total == best) || (i > 0 && f.Total > g.FinalScores[i-1].Total) {
 			t.Fatalf("finalScores = %+v, рахунок у табло %v", g.FinalScores, prevScore)
 		}

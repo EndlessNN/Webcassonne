@@ -13,7 +13,7 @@ import (
 // US-05: нова партія. Очікування — з AC US-05, docs/tiles.md і docs/api.md, не з коду.
 func TestUS05_NewGame(t *testing.T) {
 	t.Run("успішний старт", func(t *testing.T) {
-		g, err := New(rand.New(rand.NewPCG(1, 2)))
+		g, err := New(rand.New(rand.NewPCG(1, 2)), 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +149,7 @@ func TestUS09_DrawTile(t *testing.T) {
 	})
 }
 
-// US-21 «Останній тайл скинуто» (shortcut до підрахунку, api.md «Кінець стопки»): якщо після skip_meeple тайлів,
+// US-21 «Останній тайл скинуто» (api.md «Кінець стопки»): якщо після skip_meeple тайлів,
 // які можна покласти, не лишилося, партія завершена; місце, хід і фаза лишаються значеннями на момент завершення.
 func TestUS21_EndOfDeck(t *testing.T) {
 	tests := []struct {

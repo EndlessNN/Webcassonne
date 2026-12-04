@@ -10,7 +10,7 @@
 - **Для кого:** «Організатор віддаленого вечора» — збирає друзів з різних міст на партію під голосовий дзвінок, правила знає сам. Продукт не навчає правилам.
 - **Цикл:** створити кімнату → запросити за посиланням → почати партію → ходи (тайл → міпл) → автоматичний підрахунок → фінальна таблиця.
 - **Контекст:** навчальний проєкт, 3 людини, один семестр. Наприкінці — живе демо повної партії 2–5 гравців.
-- **Стан:** реалізовано лобі (US-01–US-04) і хід з міплами (US-05–US-16): старт партії, черга ходу, тайл зі стопки з автоматичним скиданням, обертання, підсвітка, розміщення тайла, міпл на вільний об'єкт, синхронізація, лічильники, перервана партія (`ABANDONED`). Підрахунку очок (US-18–US-23) ще немає: міпли не повертаються, кінець стопки дає `FINISHED` з нулями (shortcut, див. `docs/api.md`). Сховище — пам'ять процесу, перезапуск сервера видаляє кімнати.
+- **Стан:** фінальний MVP: реалізовано всі історії MVP US-01–US-16 і US-18–US-23 (US-17 відкладено): лобі, хід з міплами, очки під час гри з поверненням міплів, фінальний підрахунок незавершених об'єктів і полів, фінальна таблиця, перервана партія (`ABANDONED`). Демо-кімната `PLAY22` з короткою стопкою вмикається `DEMO_ROOM=1` ([ADR-0008](docs/adr/0008-demo-room.md)); сервер сам читає `.env`. Сховище — пам'ять процесу, перезапуск сервера видаляє кімнати.
 
 ---
 
@@ -20,7 +20,7 @@
 
 | Що | Де |
 |---|---|
-| Персони, межі MVP, ризики | [`README.md`](README.md) |
+| Персони, межі MVP, ризики, ранні дослідження | [`docs/discovery.md`](docs/discovery.md) |
 | Історії US-01…US-23 і критерії приймання (Gherkin) | [`docs/requirements.md`](docs/requirements.md) |
 | Сутності, життєві цикли, заборони, припущення | [`docs/technical-analysis.md`](docs/technical-analysis.md) |
 | Архітектурні рішення | [`docs/adr/`](docs/adr/) |
@@ -47,7 +47,7 @@ Antigravity: `/opsx-propose`, `/opsx-apply`, `/opsx-archive`.
 - **Бекенд:** Go 1.26, `net/http` (`http.ServeMux`). WebSocket — `github.com/coder/websocket`, додається з US-04.
 - **Фронтенд:** React 19 + TypeScript (strict) + Vite, лінтер oxlint. Поле — SVG без бібліотек.
 - **Сховище:** пам'ять процесу (`server/internal/store`), бази даних немає ([ADR-0004](docs/adr/0004-in-memory-storage.md)).
-- **Тести:** `go test` (табличні тести) для `game`, `room`, `httpapi`; Vitest (середовище `node`) для чистих функцій `web/src/game`; `npm test` з кореня запускає обидва ([ADR-0006](docs/adr/0006-testing-stack.md)). Що й на якому рівні тестуємо — [`docs/testing-strategy.md`](docs/testing-strategy.md); тести з критеріїв приймання пишемо за скілом [`.claude/skills/tests-from-ac`](.claude/skills/tests-from-ac/SKILL.md) (матриця, тести, «зламай код навмисно»); результати — [`docs/testing-report.md`](docs/testing-report.md).
+- **Тести:** `go test` (табличні тести) для `game`, `room`, `httpapi`; Vitest (середовище `node`) для чистих функцій `web/src/game`; `npm test` з кореня запускає обидва ([ADR-0006](docs/adr/0006-testing-stack.md)). E2E у браузері — Playwright (лише Chromium) у `web/e2e`, окрема команда `npm run test:e2e`, у `npm test` не входить ([ADR-0009](docs/adr/0009-e2e-browser-tests.md)). Що й на якому рівні тестуємо — [`docs/testing-strategy.md`](docs/testing-strategy.md); тести з критеріїв приймання пишемо за скілом [`.claude/skills/tests-from-ac`](.claude/skills/tests-from-ac/SKILL.md) (матриця, тести, «зламай код навмисно»); результати — [`docs/testing-report.md`](docs/testing-report.md).
 
 Нова технологія або бібліотека (БД, router, state-менеджер, UI-кіт, Socket.IO, веб-фреймворк) — рішення команди через новий ADR. Пропонуй, не впроваджуй.
 
@@ -59,19 +59,23 @@ Antigravity: `/opsx-propose`, `/opsx-apply`, `/opsx-archive`.
 docs/                    документація і контракти (див. §2)
 prompts/                 промпти етапів курсу
 server/                  Go-модуль github.com/EndlessNN/Webcassonne/server
-  cmd/server/            main: роутер + роздача web/dist; PORT (8090), WEB_DIR (../web/dist)
+  cmd/server/            main: .env (envfile.go), демо-кімната (demo.go), роутер, роздача web/dist;
+                         PORT (8090), WEB_DIR (../web/dist), DEMO_ROOM, DEMO_DECK_SIZE — див. .env.example
   internal/httpapi/      REST/WS-обробники, єдиний формат помилок (errors.go)
   internal/model/        структури з docs/data-model.md, без логіки
   internal/store/        сховище кімнат у пам'яті
-  internal/room/         кімнати й лобі: створення, вхід, підписки на знімки; партія: старт, дії ходу, ABANDONED (game.go)
+  internal/room/         кімнати й лобі: створення, вхід, підписки на знімки, демо-кімната; партія: старт, дії ходу,
+                         FINISHED, ABANDONED (game.go)
   internal/game/         чисті правила: каталог тайлів (catalog.go = docs/tiles.md), стикування, допустимі позиції,
-                         стопка, хід, об'єкти (feature.go), міпли; (майбутнє) підрахунок
+                         стопка (зокрема коротка), хід, об'єкти (feature.go), міпли, підрахунок (scoring.go, score.go)
 web/                     React + TS + Vite
   src/api/               types.ts (дзеркало docs/api.md), client.ts
   src/App.tsx            вибір екрана: головна, запрошення /r/{code}, лобі
   src/pages/             Home (US-01), Invite (US-03), Lobby (US-02, US-04, US-05), NicknameForm,
                          Game (екран партії), Board (SVG-поле, US-08), TileShape (схематичний тайл)
   src/game/              чисті функції клієнта без React: обертання, підсвітка, геометрія тайла
+  e2e/                   E2E на Playwright: два гравці в окремих контекстах браузера (ADR-0009);
+                         playwright.config.ts піднімає сервер на :8091 з демо-кімнатою
 ```
 
 Залежності лише в один бік: `httpapi` → `room` → `game` → `model`. `store` знає лише `model`. `game` не знає про мережу, кімнати й сховище.
@@ -81,19 +85,24 @@ web/                     React + TS + Vite
 ## 5. Команди
 
 ```bash
-# Запуск усього (з кореня): зібрати UI, підняти сервер на http://localhost:8090
-npm --prefix web install && npm --prefix web run build
-go -C server run ./cmd/server
+# Запуск усього (з кореня): .env з шаблону, залежності й збірка UI, сервер на http://localhost:8090
+cp .env.example .env                # Windows PowerShell: Copy-Item .env.example .env
+npm run setup                       # = npm --prefix web ci && npm --prefix web run build
+npm start                           # = go -C server run ./cmd/server
 
 # Dev-режим UI з гарячим перезавантаженням (другий термінал; /api проксіюється на :8090)
 npm --prefix web run dev            # http://localhost:5173
 
-# Тести (з кореня; перед першим запуском — npm --prefix web install)
+# Тести (з кореня; перед першим запуском — npm run setup)
 npm test                            # усі: Go + Vitest
 npm run test:go                     # = go -C server test ./...
 npm run test:web                    # = npm --prefix web test (Vitest)
 go -C server test -race ./...       # гонки даних (потрібен gcc)
 go -C server test -cover ./...      # покриття — орієнтир
+npm run test:e2e                    # E2E у браузері (Playwright, Chromium); не входить у npm test
+                                    # перший раз: npx --prefix web playwright install chromium
+                                    # NixOS: E2E_CHROMIUM_PATH=<шлях до chromium з nixpkgs> (ADR-0009)
+                                    # у CI: job e2e у .github/workflows/ci.yml
 
 # Перевірки
 go -C server vet ./...
@@ -153,7 +162,7 @@ npm --prefix web run build          # включає tsc
 - **Не виходь за межі MVP:** без акаунтів, БД, відновлення після відключення, оновлення сторінки, чату, ботів, доповнень, рейтингу, таймерів, мобільної верстки, довідки з правил.
 - **Не відправляй клієнтам** токени інших гравців і порядок стопки.
 - **Не додавай залежності** (Go-модулі, npm-пакети) без погодження.
-- **Не редагуй** `README.md` (дослідницькі розділи), `docs/requirements.md`, `docs/adr/` і `prompts/` без прямого прохання. Нове рішення — новий ADR, а не правка старого.
+- **Не редагуй** `docs/discovery.md` (дослідницькі розділи), `docs/requirements.md`, `docs/adr/` і `prompts/` без прямого прохання. Нове рішення — новий ADR, а не правка старого.
 - **Не роби коміт і push без прохання**, не роби `push --force`, не переписуй історію.
 
 ---
