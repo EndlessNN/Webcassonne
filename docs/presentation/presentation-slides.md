@@ -25,7 +25,7 @@
 
 ### Що зняти самим
 
-Пункти 1 і 2 уже зроблено; 3 і 4 — за бажанням. Зняті скріншоти кладемо в нову теку `docs/presentation/` (туди ж потім піде PDF слайдів) (напр. `pr2-copilot-review.png`, `pr8-copilot-comment.png`, `abandoned-banner.png`). `docs/screenshot-*.png` лишаються в `docs/`, бо на них посилається README.
+Пункти 1 і 2 уже зроблено; 3 і 4 — за бажанням. Скріншоти з PR #2 і #8 окремими файлами в репозиторії не лежать — вони є лише в колоді й PDF (`docs/presentation/Webcassonne.pdf`). Якщо знімете пункти 3 чи 4, кладіть їх у теку `docs/presentation/`, вона вже є. `docs/screenshot-*.png` лишаються в `docs/`, бо на них посилається README.
 
 1. **PR #2, огляд Copilot.** Відкрити https://github.com/EndlessNN/Webcassonne/pull/2#pullrequestreview-5891216333 (огляд `copilot-pull-request-reviewer` від 13.11 о 12:44 UTC, **не** попередній о 12:38 UTC — той про нестачу квоти). У кадрі: «🟡 Changes recommended», рядок-підсумок і список «4 open issues» з позначками High/Medium. Світла тема GitHub.
 2. **PR #8, коментар Copilot.** Відкрити https://github.com/EndlessNN/Webcassonne/pull/8#discussion_r4791980651. У кадрі: коментар Copilot «[дрібниця] У звіті зазначено 8 E2E-тестів, але в `web/e2e` визначено 7 викликів `test(...)`: 4 у `lobby.spec.ts`…» і під ним відповідь команди «Число правильне: `lobby.spec.ts` містить 5 тестів … Прогін: `8 passed`».
